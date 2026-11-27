@@ -11,6 +11,7 @@ import { formatWeight } from '../utils/weightFormatter.js';
 import SpecialRequestModal from '../components/Products/SpecialRequestModal';
 import SpecialRequestDetailsModal from '../components/Products/SpecialRequestDetailsModal';
 import { getEffectivePrice } from '../utils/pricingUtils.js';
+import { trackViewContent } from '../utils/metaPixel.js';
 
 // Animation variants
 const containerVariants = {
@@ -126,6 +127,21 @@ const ProductDetails = () => {
       setLoading(false);
     }
   }, [products, productId, getProductById]);
+
+  // Meta Pixel: ViewContent (Guarded against StrictMode double-mount & duplicate rerenders)
+  const lastTrackedProductIdRef = useRef(null);
+
+  useEffect(() => {
+    if (!product?._id) return;
+    if (lastTrackedProductIdRef.current === product._id) return;
+
+    lastTrackedProductIdRef.current = product._id;
+    try {
+      trackViewContent(product, product.weights?.[selectedWeightIndex]);
+    } catch (e) {
+      console.warn('[Tracking] ViewContent error:', e);
+    }
+  }, [product?._id]);
 
   // Sync category intent when viewing a product
   useEffect(() => {

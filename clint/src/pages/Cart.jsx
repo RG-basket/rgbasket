@@ -18,6 +18,7 @@ import OfferSelectionModal from "../components/Cart/OfferSelectionModal";
 import OfferFloatingBubble from "../components/Cart/OfferFloatingBubble";
 import LocationPrompt from "../components/Cart/LocationPrompt";
 import { getEffectivePrice } from "../utils/pricingUtils";
+import { trackInitiateCheckout, trackPurchase } from "../utils/metaPixel";
 
 
 
@@ -944,6 +945,13 @@ const Cart = () => {
 
     setIsPlacingOrder(true);
 
+    // Meta Pixel: InitiateCheckout
+    try {
+      trackInitiateCheckout(cartArray, totalAmount);
+    } catch (e) {
+      console.warn('[Tracking] InitiateCheckout error:', e);
+    }
+
     try {
       // Use existing captured location or attempt a very fast final capture
       console.log('📍 Getting location data for order...');
@@ -1145,8 +1153,15 @@ const Cart = () => {
 
       const data = await response.json();
 
-      if (data.success) {
+      if (data && data.success === true && data.order) {
         toast.success('Order placed successfully!');
+
+        // Meta Pixel: Purchase (Payment-agnostic, duplicate-guarded, non-blocking)
+        try {
+          trackPurchase(data.order);
+        } catch (trackErr) {
+          console.warn('[Tracking] Purchase tracking failed (non-critical):', trackErr);
+        }
 
         // SECURITY FIX: Instantly refresh the user's coin balance from the backend
         // This prevents the "Double Spend" UI glitch where coins still appear after an order

@@ -10,6 +10,7 @@ import useCartStore from '../store/useCartStore';
 import { getBrowserFingerprint } from '../utils/fingerprint';
 import CoinEarnedPopup from '../components/Popups/CoinEarnedPopup';
 import { useNetworkStatus } from '../hooks/useNetworkStatus.js';
+import { trackAddToCart } from '../utils/metaPixel.js';
 
 
 /* -------------------------------
@@ -1257,6 +1258,12 @@ export const AppContextProvider = ({ children }) => {
       image: product.images?.[0] || ""
     });
 
+    // Meta Pixel: AddToCart
+    try {
+      trackAddToCart(product, quantity, weight);
+    } catch (e) {
+      console.warn('[Tracking] AddToCart error:', e);
+    }
 
     toast.success('Item added to cart');
 

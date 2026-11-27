@@ -1,4 +1,4 @@
-import React, { useEffect, useState, Suspense, lazy } from "react";
+import React, { useEffect, useState, Suspense, lazy, useRef } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAppContext } from "./context/AppContext.jsx";
@@ -117,6 +117,7 @@ import { useNetworkStatus } from "./hooks/useNetworkStatus";
 
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { trackPageView } from "./utils/metaPixel.js";
 
 const App = () => {
   const location = useLocation();
@@ -147,6 +148,30 @@ const App = () => {
       };
     }
   }, [location.pathname]);
+
+  // Meta Pixel: Track SPA Route Navigation (Skip initial load handled by index.html)
+  const isFirstRender = useRef(true);
+  const lastTrackedPath = useRef('');
+
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) return;
+    if (isAdminPath || isRiderPath) return;
+
+    const currentPath = location.pathname + location.search;
+
+    // Skip initial mount because index.html already executed the initial PageView
+    if (isFirstRender.current) {
+      isFirstRender.current = false;
+      lastTrackedPath.current = currentPath;
+      return;
+    }
+
+    // Prevent duplicate events on React StrictMode or re-renders on the same URL
+    if (lastTrackedPath.current === currentPath) return;
+
+    lastTrackedPath.current = currentPath;
+    trackPageView(currentPath);
+  }, [location.pathname, location.search, isAdminPath, isRiderPath]);
 
   // Capture Referral Code from URL
   useEffect(() => {
