@@ -82,14 +82,40 @@ const ProductsCategory = () => {
     syncCategoryIntent();
   }, [category, searchCategory, loading]);
 
-  // Filter products by category slug
-  const filteredProducts = products.filter(
-    product => product.category?.toLowerCase() === category?.toLowerCase()
-  );
+  // Filter products by category (matches primary category or any category in categories array)
+  const filteredProducts = products.filter(product => {
+    const targetSlug = category?.toLowerCase();
+    const targetName = searchCategory?.name?.toLowerCase();
 
-  // Sort products
+    // Check primary category
+    const catLower = product.category?.toLowerCase();
+    const catSlug = catLower?.replace(/\s+/g, '-');
+    if (catLower === targetSlug || catSlug === targetSlug || (targetName && catLower === targetName)) {
+      return true;
+    }
+
+    // Check multi-category array
+    if (Array.isArray(product.categories) && product.categories.length > 0) {
+      return product.categories.some(c => {
+        const cLower = c?.toLowerCase();
+        const cSlug = cLower?.replace(/\s+/g, '-');
+        return cLower === targetSlug || cSlug === targetSlug || (targetName && cLower === targetName);
+      });
+    }
+
+    return false;
+  });
+
+  // Sort products (Pinned items always appear at top of category)
   const sortedProducts = [...filteredProducts].sort((a, b) => {
-    // Primary Sort: Availability (In Stock items first)
+    // 1. Pinned status first
+    const aPinned = a.isPinned ? 1 : 0;
+    const bPinned = b.isPinned ? 1 : 0;
+    if (aPinned !== bPinned) {
+      return bPinned - aPinned;
+    }
+
+    // 2. Primary Sort: Availability (In Stock items first)
     const aAvailable = (a.inStock && a.stock > 0) ? 1 : 0;
     const bAvailable = (b.inStock && b.stock > 0) ? 1 : 0;
 
@@ -217,24 +243,7 @@ const ProductsCategory = () => {
                 </div>
               </div>
 
-              {/* Mobile Slot Pill / Desktop Detailed Sub-banner */}
-              {selectedSlot && selectedSlot.date && (
-                <div className={`flex items-center justify-between px-4 py-3 ${isNonVegTheme ? 'bg-red-50/70 border-red-100/50' : 'bg-emerald-50/70 border-emerald-100/50'} border rounded-2xl backdrop-blur-sm shadow-sm`}>
-                  <div className="flex items-center gap-3">
-                    <div className={`p-2 ${isNonVegTheme ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'} rounded-xl shadow-inner`}>
-                      <TrendingUp size={16} />
-                    </div>
-                    <div>
-                      <p className={`text-[12px] font-black ${isNonVegTheme ? 'text-red-800' : 'text-emerald-900'} leading-none uppercase tracking-wide`}>
-                        Active Schedule: {selectedSlot.timeSlot}
-                      </p>
-                      <p className={`text-[10px] ${isNonVegTheme ? 'text-red-600/80' : 'text-emerald-600/80'} font-bold mt-1.5`}>
-                        Showing items available for {new Date(selectedSlot.date).toLocaleDateString([], { day: 'numeric', month: 'long' })}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
+
             </div>
           ) : (
             <div className="text-center py-12 bg-white rounded-2xl border border-gray-100 shadow-sm relative z-10">

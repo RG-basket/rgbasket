@@ -11,6 +11,7 @@ import { formatWeight } from '../utils/weightFormatter.js';
 import SpecialRequestModal from '../components/Products/SpecialRequestModal';
 import SpecialRequestDetailsModal from '../components/Products/SpecialRequestDetailsModal';
 import { getEffectivePrice } from '../utils/pricingUtils.js';
+import { getProductImagesWithGuarantee } from '../utils/productGuarantee.js';
 import { trackViewContent } from '../utils/metaPixel.js';
 
 // Animation variants
@@ -157,8 +158,8 @@ const ProductDetails = () => {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ category: product.category })
-      }).catch(() => {});
-    } catch (err) {}
+      }).catch(() => { });
+    } catch (err) { }
   }, [product?._id]);
 
   // Check availability
@@ -184,12 +185,22 @@ const ProductDetails = () => {
   // Load related products
   useEffect(() => {
     if (products && products.length > 0 && product) {
-      const filtered = products.filter(
-        (item) => item.category === product.category && item._id !== product._id
-      );
+      const prodCategories = Array.isArray(product.categories) && product.categories.length > 0
+        ? product.categories
+        : (product.category ? [product.category] : []);
+
+      const filtered = products.filter((item) => {
+        if (item._id === product._id) return false;
+        if (item.category && prodCategories.includes(item.category)) return true;
+        if (Array.isArray(item.categories) && item.categories.some(c => prodCategories.includes(c))) return true;
+        return false;
+      });
       setRelatedProducts(
         filtered
           .sort((a, b) => {
+            const aPinned = a.isPinned ? 1 : 0;
+            const bPinned = b.isPinned ? 1 : 0;
+            if (aPinned !== bPinned) return bPinned - aPinned;
             const aAvailable = (a.inStock && a.stock > 0) ? 1 : 0;
             const bAvailable = (b.inStock && b.stock > 0) ? 1 : 0;
             return bAvailable - aAvailable;
@@ -199,12 +210,10 @@ const ProductDetails = () => {
     }
   }, [products, product]);
 
-  // Set product images
+  // Set product images (includes Blinkit-style guarantee vector image at the end)
   useEffect(() => {
     if (product) {
-      const images = (Array.isArray(product.images) && product.images.length > 0)
-        ? product.images.filter(Boolean)
-        : (typeof product.image === 'string' && product.image ? [product.image] : (Array.isArray(product.image) ? product.image.filter(Boolean) : []));
+      const images = getProductImagesWithGuarantee(product);
       setProductImages(images);
       setActiveImageIndex(0);
       setThumbnail(images[0] || '');
@@ -366,8 +375,8 @@ const ProductDetails = () => {
 
   // Check stock status for specific weight
   const isWeightInStock = selectedWeight?.inStock !== false && product?.inStock !== false;
-  const weightStock = (selectedWeight?.stock && selectedWeight.stock > 0) 
-    ? selectedWeight.stock 
+  const weightStock = (selectedWeight?.stock && selectedWeight.stock > 0)
+    ? selectedWeight.stock
     : (product?.stock !== undefined && product?.stock !== null ? product.stock : 0);
   const isStockAvailable = Boolean(isWeightInStock && weightStock > 0);
 
@@ -434,7 +443,7 @@ const ProductDetails = () => {
       } catch (err) {
         if (err.name !== 'AbortError') {
           // User dismissed or error — copy link as last resort
-          try { await navigator.clipboard.writeText(shareUrl); toast.success('Link copied!'); } catch {}
+          try { await navigator.clipboard.writeText(shareUrl); toast.success('Link copied!'); } catch { }
         }
         setShareState('idle');
       }
@@ -532,9 +541,8 @@ const ProductDetails = () => {
                       setActiveImageIndex(index);
                       setThumbnail(image);
                     }}
-                    className={`border-2 rounded-lg overflow-hidden cursor-pointer w-16 h-16 md:w-20 md:h-20 transition-all ${
-                      activeImageIndex === index ? 'border-green-500 ring-2 ring-green-100' : 'border-gray-200 hover:border-gray-300'
-                    }`}
+                    className={`border-2 rounded-lg overflow-hidden cursor-pointer w-16 h-16 md:w-20 md:h-20 transition-all ${activeImageIndex === index ? 'border-green-500 ring-2 ring-green-100' : 'border-gray-200 hover:border-gray-300'
+                      }`}
                   >
                     <img
                       src={image}
@@ -582,9 +590,8 @@ const ProductDetails = () => {
                         <img
                           src={image}
                           alt={`${product.name} ${index + 1}`}
-                          className={`w-full h-full object-cover transition-opacity duration-300 pointer-events-none ${
-                            !isAvailable ? 'opacity-75 grayscale-[0.5]' : ''
-                          }`}
+                          className={`w-full h-full object-cover transition-opacity duration-300 pointer-events-none ${!isAvailable && !product.isSpecialRequest ? 'opacity-75 grayscale-[0.5]' : ''
+                            }`}
                         />
                       </div>
                     ))
@@ -593,7 +600,7 @@ const ProductDetails = () => {
                       <img
                         src={thumbnail || 'https://via.placeholder.com/400x400?text=Product'}
                         alt={product.name}
-                        className={`w-full h-full object-cover ${!isAvailable ? 'opacity-75 grayscale-[0.5]' : ''}`}
+                        className={`w-full h-full object-cover ${!isAvailable && !product.isSpecialRequest ? 'opacity-75 grayscale-[0.5]' : ''}`}
                       />
                     </div>
                   )}
@@ -605,11 +612,10 @@ const ProductDetails = () => {
                     {productImages.map((_, dotIdx) => (
                       <span
                         key={dotIdx}
-                        className={`transition-all duration-300 rounded-full shadow-xs ${
-                          dotIdx === activeImageIndex
-                            ? 'w-4 h-1.5 bg-green-600'
-                            : 'w-1.5 h-1.5 bg-white/80 backdrop-blur-xs shadow-xs'
-                        }`}
+                        className={`transition-all duration-300 rounded-full shadow-xs ${dotIdx === activeImageIndex
+                          ? 'w-4 h-1.5 bg-green-600'
+                          : 'w-1.5 h-1.5 bg-white/80 backdrop-blur-xs shadow-xs'
+                          }`}
                       />
                     ))}
                   </div>
@@ -627,10 +633,23 @@ const ProductDetails = () => {
               <p className="text-gray-500 mt-1">{product.category}</p>
             </div>
 
-            {/* Weight Selector */}
+            {/* Whole Fish Notice */}
+            {product.isWholeFishOnly && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 flex items-start gap-2.5">
+                <span className="text-xl">🐟</span>
+                <div>
+                  <span className="font-bold text-amber-900 text-xs sm:text-sm block">Sold as Whole Fish Only</span>
+                  <p className="text-[11px] text-amber-800 mt-0.5 leading-snug">
+                    This variety is procured and sold as a complete whole fish based on gross catch weight. Free cleaning and custom cutting (Bengali Cut, Curry Cut, etc.) will be done after weighing.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Weight / Variant Selector */}
             {!product.isSpecialRequest && product.weights?.length > 0 && (
               <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-700">
+                <label className="block text-sm font-semibold text-gray-800">
                   Select Variant
                 </label>
                 <div className="flex flex-wrap gap-2">
@@ -639,7 +658,7 @@ const ProductDetails = () => {
                       key={w.originalIndex}
                       onClick={() => setSelectedWeightIndex(w.originalIndex)}
                       className={`px-4 py-2 rounded-lg border-2 text-sm font-medium transition-all ${selectedWeightIndex === w.originalIndex
-                        ? 'border-green-500 bg-green-50 text-green-700'
+                        ? 'border-green-500 bg-green-50 text-green-700 shadow-xs'
                         : 'border-gray-200 hover:border-green-200 text-gray-600'
                         }`}
                     >
@@ -682,6 +701,27 @@ const ProductDetails = () => {
               </div>
               {!product.isSpecialRequest && <p className="text-sm text-gray-500">(Inclusive of all taxes)</p>}
             </div>
+
+            {/* How Special Request Fresh Catch Works Card */}
+            {product.isSpecialRequest && (
+              <div className="bg-gray-50/80 border border-gray-200 rounded-xl p-3 space-y-1.5">
+                <span className="font-bold text-gray-900 block text-xs">How Fresh Catch Pre-Order Works:</span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 text-[11px] text-gray-600">
+                  <div className="flex items-start gap-1.5 bg-white p-2 rounded-lg border border-gray-100">
+                    <span className="font-bold text-emerald-600">1.</span>
+                    <span>Choose your fish size & cut, then request via WhatsApp.</span>
+                  </div>
+                  <div className="flex items-start gap-1.5 bg-white p-2 rounded-lg border border-gray-100">
+                    <span className="font-bold text-emerald-600">2.</span>
+                    <span>We check fresh catch availability in the morning market.</span>
+                  </div>
+                  <div className="flex items-start gap-1.5 bg-white p-2 rounded-lg border border-gray-100">
+                    <span className="font-bold text-emerald-600">3.</span>
+                    <span>If available, we weigh & deliver. If not, we call to reschedule or cancel.</span>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Order Limit Info */}
             {!product.isSpecialRequest && product.maxOrderQuantity > 0 && (
@@ -888,7 +928,7 @@ const ProductDetails = () => {
         </div>
       )}
 
-      <SpecialRequestModal 
+      <SpecialRequestModal
         isOpen={isSpecialRequestModalOpen}
         onClose={() => setIsSpecialRequestModalOpen(false)}
         product={product}

@@ -4,7 +4,7 @@ import {
     LayoutDashboard, Package, ShoppingCart, Users, Settings,
     Calendar, MapPin, ChevronLeft, ChevronRight, LogOut,
     Bell, Search, Menu, X, Tag, Image as ImageIcon, AlertCircle, Truck,
-    Home as HomeIcon
+    Home as HomeIcon, Layers
 } from 'lucide-react';
 import { FaGift, FaCoins } from 'react-icons/fa';
 import { useAppContext } from '../../context/AppContext.jsx';
@@ -86,6 +86,7 @@ const AdminLayoutDark = ({ children }) => {
         { path: '/portal-dashboard/offers', icon: FaGift, label: 'Gift Offers' },
         { path: '/portal-dashboard/promocodes', icon: Tag, label: 'Promo Codes' },
         { path: '/portal-dashboard/banners', icon: ImageIcon, label: 'Banners' },
+        { path: '/portal-dashboard/layout', icon: Layers, label: 'Home Layout' },
 
 
 

@@ -3,13 +3,66 @@ import axios from 'axios';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     FiSend, FiBell, FiCheckCircle, FiAlertCircle, FiLoader, FiUsers,
-    FiSmartphone, FiGlobe, FiSearch, FiClock, FiLayers
+    FiSmartphone, FiGlobe, FiSearch, FiClock, FiLayers, FiDroplet, FiSliders, FiCheck
 } from 'react-icons/fi';
 import toast from 'react-hot-toast';
 import { useAppContext } from '../../context/AppContext';
 import AdminLayoutDark from './AdminLayoutDark';
 import AdminNotificationBatchesDark from './AdminNotificationBatchesDark';
 import { tw } from '../../config/tokyoNightTheme';
+
+const COLOR_PRESETS = [
+    {
+        id: 'emerald',
+        name: '🌿 Emerald Fresh',
+        bg: '#064e3b',
+        bgEnd: '#047857',
+        text: '#FFFFFF',
+        bodyText: '#E2E8F0',
+        accent: '#10B981',
+        badge: '🥦 FRESH ARRIVAL'
+    },
+    {
+        id: 'flame',
+        name: '🔥 Flash Deal',
+        bg: '#991b1b',
+        bgEnd: '#ea580c',
+        text: '#FEF08A',
+        bodyText: '#FFF7ED',
+        accent: '#EF4444',
+        badge: '⚡ FLASH SALE'
+    },
+    {
+        id: 'royal',
+        name: '🍇 Royal Purple',
+        bg: '#3b0764',
+        bgEnd: '#6b21a8',
+        text: '#FDE047',
+        bodyText: '#F3E8FF',
+        accent: '#A855F7',
+        badge: '💎 EXCLUSIVE'
+    },
+    {
+        id: 'amber',
+        name: '🥭 Mango Sunset',
+        bg: '#78350f',
+        bgEnd: '#d97706',
+        text: '#FFFFFF',
+        bodyText: '#FEF3C7',
+        accent: '#F59E0B',
+        badge: '🏷️ TODAY SPECIAL'
+    },
+    {
+        id: 'neon',
+        name: '🌌 Midnight Neon',
+        bg: '#030712',
+        bgEnd: '#1e1b4b',
+        text: '#38BDF8',
+        bodyText: '#CBD5E1',
+        accent: '#06B6D4',
+        badge: '🚀 SUPER SAVER'
+    }
+];
 
 const AdminNotifications = () => {
     const { API_URL } = useAppContext();
@@ -23,6 +76,17 @@ const AdminNotifications = () => {
     const [targetPath, setTargetPath] = useState('/');
     const [loading, setLoading] = useState(false);
     const [result, setResult] = useState(null);
+
+    // Color & Theme Customization State
+    const [cardTheme, setCardTheme] = useState('emerald');
+    const [bgColor, setBgColor] = useState('#064e3b');
+    const [bgGradientEnd, setBgGradientEnd] = useState('#047857');
+    const [isGradient, setIsGradient] = useState(true);
+    const [textColor, setTextColor] = useState('#FFFFFF');
+    const [bodyTextColor, setBodyTextColor] = useState('#E2E8F0');
+    const [accentColor, setAccentColor] = useState('#10B981');
+    const [badgeText, setBadgeText] = useState('🥦 FRESH ARRIVAL');
+    const [isGeneratingBanner, setIsGeneratingBanner] = useState(false);
 
     // Subscribers state
     const [subscribers, setSubscribers] = useState([]);
@@ -96,6 +160,201 @@ const AdminNotifications = () => {
         }
     };
 
+    const applyPreset = (preset) => {
+        setCardTheme(preset.id);
+        setBgColor(preset.bg);
+        setBgGradientEnd(preset.bgEnd);
+        setIsGradient(true);
+        setTextColor(preset.text);
+        setBodyTextColor(preset.bodyText);
+        setAccentColor(preset.accent);
+        if (preset.badge) setBadgeText(preset.badge);
+    };
+
+    const generateColorCardBanner = async () => {
+        if (!title && !body) {
+            toast.error('Please enter Title or Message first');
+            return;
+        }
+
+        setIsGeneratingBanner(true);
+        const toastId = toast.loading('Generating & uploading colorful banner card...');
+
+        try {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            // 1. Draw Background (Gradient or Solid)
+            if (isGradient && bgGradientEnd) {
+                const grad = ctx.createLinearGradient(0, 0, 1024, 512);
+                grad.addColorStop(0, bgColor);
+                grad.addColorStop(1, bgGradientEnd);
+                ctx.fillStyle = grad;
+            } else {
+                ctx.fillStyle = bgColor;
+            }
+            ctx.fillRect(0, 0, 1024, 512);
+
+            // 2. Decorative Modern Shapes (Translucent circles & accents)
+            ctx.save();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+            ctx.beginPath();
+            ctx.arc(920, 100, 200, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+            ctx.beginPath();
+            ctx.arc(80, 440, 150, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(32, 32, 960, 448);
+            ctx.restore();
+
+            // 3. Top Branding Pill & Badge
+            ctx.save();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.beginPath();
+            if (ctx.roundRect) {
+                ctx.roundRect(64, 56, 170, 46, 23);
+            } else {
+                ctx.rect(64, 56, 170, 46);
+            }
+            ctx.fill();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = 'bold 20px sans-serif';
+            ctx.fillText('🛒 RG Basket', 84, 86);
+
+            // Badge if present
+            if (badgeText) {
+                ctx.fillStyle = accentColor || '#10B981';
+                ctx.beginPath();
+                const bWidth = Math.max(160, badgeText.length * 15 + 40);
+                if (ctx.roundRect) {
+                    ctx.roundRect(250, 56, bWidth, 46, 23);
+                } else {
+                    ctx.rect(250, 56, bWidth, 46);
+                }
+                ctx.fill();
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = '900 18px sans-serif';
+                ctx.fillText(badgeText.toUpperCase(), 270, 85);
+            }
+            ctx.restore();
+
+            // 4. Draw Title
+            ctx.save();
+            ctx.fillStyle = textColor || '#FFFFFF';
+            ctx.font = 'bold 50px sans-serif';
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+            ctx.shadowBlur = 8;
+            ctx.shadowOffsetY = 4;
+
+            const maxTextWidth = 896;
+            const displayTitle = title || 'Special Announcement!';
+            const titleWords = displayTitle.split(' ');
+            let line = '';
+            let titleY = 180;
+            let lineCount = 0;
+            for (let n = 0; n < titleWords.length; n++) {
+                const testLine = line + titleWords[n] + ' ';
+                const metrics = ctx.measureText(testLine);
+                if (metrics.width > maxTextWidth && n > 0 && lineCount < 1) {
+                    ctx.fillText(line.trim(), 64, titleY);
+                    line = titleWords[n] + ' ';
+                    titleY += 58;
+                    lineCount++;
+                } else {
+                    line = testLine;
+                }
+            }
+            ctx.fillText(line.trim(), 64, titleY);
+            ctx.restore();
+
+            // 5. Draw Body Message
+            ctx.save();
+            ctx.fillStyle = bodyTextColor || '#E2E8F0';
+            ctx.font = '28px sans-serif';
+            const displayBody = body || 'Tap to explore exclusive fresh grocery offers on RG Basket.';
+            const bodyWords = displayBody.split(' ');
+            let bodyLine = '';
+            let bodyY = titleY + 60;
+            let bCount = 0;
+            for (let i = 0; i < bodyWords.length; i++) {
+                const testLine = bodyLine + bodyWords[i] + ' ';
+                const metrics = ctx.measureText(testLine);
+                if (metrics.width > maxTextWidth && i > 0 && bCount < 2) {
+                    ctx.fillText(bodyLine.trim(), 64, bodyY);
+                    bodyLine = bodyWords[i] + ' ';
+                    bodyY += 40;
+                    bCount++;
+                } else {
+                    bodyLine = testLine;
+                }
+            }
+            ctx.fillText(bodyLine.trim(), 64, bodyY);
+            ctx.restore();
+
+            // 6. Bottom CTA line
+            ctx.save();
+            ctx.fillStyle = accentColor || '#10B981';
+            ctx.font = 'bold 22px sans-serif';
+            ctx.fillText('Order Now on RG Basket Express ➔', 64, 445);
+            ctx.restore();
+
+            // 7. Convert to Blob & Upload via existing endpoint
+            canvas.toBlob(async (blob) => {
+                if (!blob) {
+                    toast.dismiss(toastId);
+                    toast.error('Failed to create banner card');
+                    setIsGeneratingBanner(false);
+                    return;
+                }
+
+                const file = new File([blob], `banner-card-${Date.now()}.png`, { type: 'image/png' });
+                const formData = new FormData();
+                formData.append('image', file);
+
+                try {
+                    const token = localStorage.getItem('adminToken');
+                    const response = await axios.post(
+                        `${API_URL}/api/admin/notifications/upload-image`,
+                        formData,
+                        {
+                            headers: {
+                                'Content-Type': 'multipart/form-data',
+                                Authorization: `Bearer ${token}`
+                            }
+                        }
+                    );
+
+                    toast.dismiss(toastId);
+                    if (response.data.success) {
+                        setImageUrl(response.data.imageUrl);
+                        toast.success('Colorful card banner created & applied!');
+                    } else {
+                        toast.error('Failed to upload generated banner');
+                    }
+                } catch (upErr) {
+                    toast.dismiss(toastId);
+                    console.error('Banner upload error:', upErr);
+                    toast.error(upErr.response?.data?.message || 'Banner upload failed');
+                } finally {
+                    setIsGeneratingBanner(false);
+                }
+            }, 'image/png');
+
+        } catch (err) {
+            toast.dismiss(toastId);
+            console.error('Canvas generate error:', err);
+            toast.error('Could not generate colorful banner');
+            setIsGeneratingBanner(false);
+        }
+    };
+
     const handleSendToUser = async (userId, userName) => {
         if (!title || !body) {
             toast.error('Please fill in title and message first');
@@ -108,9 +367,25 @@ const AdminNotifications = () => {
         setLoading(true);
         try {
             const token = localStorage.getItem('adminToken');
+            const bgGrad = isGradient ? `linear-gradient(135deg, ${bgColor}, ${bgGradientEnd})` : bgColor;
             await axios.post(
                 `${API_URL}/api/admin/notifications/send-to-user`,
-                { userId, title, body, data: { path: targetPath, image: imageUrl } },
+                { 
+                    userId, 
+                    title, 
+                    body, 
+                    data: { 
+                        path: targetPath, 
+                        image: imageUrl, 
+                        imageUrl: imageUrl,
+                        bgColor,
+                        bgGradient: bgGrad,
+                        textColor,
+                        bodyTextColor,
+                        accentColor,
+                        badgeText
+                    } 
+                },
                 { headers: { Authorization: `Bearer ${token}` } }
             );
             toast.success(`Sent to ${userName}`);
@@ -136,6 +411,7 @@ const AdminNotifications = () => {
 
         try {
             const token = localStorage.getItem('adminToken');
+            const bgGrad = isGradient ? `linear-gradient(135deg, ${bgColor}, ${bgGradientEnd})` : bgColor;
             const response = await axios.post(
                 `${API_URL}/api/admin/notifications/broadcast`,
                 { 
@@ -143,7 +419,14 @@ const AdminNotifications = () => {
                     body, 
                     data: { 
                         path: targetPath, 
-                        image: imageUrl 
+                        image: imageUrl, 
+                        imageUrl: imageUrl,
+                        bgColor,
+                        bgGradient: bgGrad,
+                        textColor,
+                        bodyTextColor,
+                        accentColor,
+                        badgeText
                     } 
                 },
                 { headers: { Authorization: `Bearer ${token}` } }
@@ -305,6 +588,180 @@ const AdminNotifications = () => {
                                         />
                                     </div>
 
+                                    {/* COLOR & CARD CUSTOMIZER */}
+                                    <div className="p-4 bg-[#1a1b26] rounded-2xl border border-[#414868]/70 space-y-4">
+                                        <div className="flex items-center justify-between pb-2 border-b border-[#292e42]">
+                                            <div className="flex items-center gap-2">
+                                                <span className="p-1.5 bg-[#7aa2f7]/20 text-[#7aa2f7] rounded-lg">
+                                                    <FiDroplet className="w-3.5 h-3.5" />
+                                                </span>
+                                                <label className="text-xs font-bold text-[#c0caf5] uppercase tracking-wider">
+                                                    Card Colors & Text Styling
+                                                </label>
+                                            </div>
+                                            <span className="text-[10px] text-[#7982a9] font-medium">
+                                                In-App & Dynamic Banner
+                                            </span>
+                                        </div>
+
+                                        {/* Presets */}
+                                        <div>
+                                            <label className="block text-[11px] font-bold text-[#7982a9] mb-2 uppercase tracking-wider">
+                                                1-Click Color Presets
+                                            </label>
+                                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                                                {COLOR_PRESETS.map((preset) => (
+                                                    <button
+                                                        key={preset.id}
+                                                        type="button"
+                                                        onClick={() => applyPreset(preset)}
+                                                        className={`p-2 rounded-xl text-left border transition-all flex flex-col gap-1 ${
+                                                            cardTheme === preset.id
+                                                                ? 'border-[#7aa2f7] bg-[#24283b] ring-1 ring-[#7aa2f7]'
+                                                                : 'border-[#292e42] bg-[#1f2335]/60 hover:border-[#414868]'
+                                                        }`}
+                                                    >
+                                                        <div className="flex items-center justify-between">
+                                                            <span className="text-xs font-bold text-[#c0caf5]">
+                                                                {preset.name}
+                                                            </span>
+                                                            {cardTheme === preset.id && (
+                                                                <FiCheck className="w-3 h-3 text-[#7aa2f7]" />
+                                                            )}
+                                                        </div>
+                                                        <div className="flex items-center gap-1.5">
+                                                            <div
+                                                                className="w-4 h-4 rounded-full border border-white/20"
+                                                                style={{ background: `linear-gradient(135deg, ${preset.bg}, ${preset.bgEnd})` }}
+                                                            />
+                                                            <span
+                                                                className="text-[10px] px-1 py-0.2 rounded font-black"
+                                                                style={{ backgroundColor: preset.accent, color: '#fff' }}
+                                                            >
+                                                                Aa
+                                                            </span>
+                                                        </div>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {/* Detailed Color Pickers */}
+                                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2 border-t border-[#292e42]/60">
+                                            <div>
+                                                <label className="block text-[10px] font-bold text-[#7982a9] mb-1">
+                                                    BG Color (Start)
+                                                </label>
+                                                <div className="flex items-center gap-2 p-1.5 bg-[#0f111a] border border-[#292e42] rounded-xl">
+                                                    <input
+                                                        type="color"
+                                                        value={bgColor}
+                                                        onChange={(e) => { setBgColor(e.target.value); setCardTheme('custom'); }}
+                                                        className="w-7 h-7 rounded-lg cursor-pointer bg-transparent border-0"
+                                                    />
+                                                    <span className="text-xs font-mono text-[#c0caf5]">{bgColor}</span>
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-[10px] font-bold text-[#7982a9] mb-1">
+                                                    BG Color (End)
+                                                </label>
+                                                <div className="flex items-center gap-2 p-1.5 bg-[#0f111a] border border-[#292e42] rounded-xl">
+                                                    <input
+                                                        type="color"
+                                                        value={bgGradientEnd}
+                                                        onChange={(e) => { setBgGradientEnd(e.target.value); setCardTheme('custom'); }}
+                                                        className="w-7 h-7 rounded-lg cursor-pointer bg-transparent border-0"
+                                                    />
+                                                    <span className="text-xs font-mono text-[#c0caf5]">{bgGradientEnd}</span>
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-[10px] font-bold text-[#7982a9] mb-1">
+                                                    Title Color
+                                                </label>
+                                                <div className="flex items-center gap-2 p-1.5 bg-[#0f111a] border border-[#292e42] rounded-xl">
+                                                    <input
+                                                        type="color"
+                                                        value={textColor}
+                                                        onChange={(e) => { setTextColor(e.target.value); setCardTheme('custom'); }}
+                                                        className="w-7 h-7 rounded-lg cursor-pointer bg-transparent border-0"
+                                                    />
+                                                    <span className="text-xs font-mono text-[#c0caf5]">{textColor}</span>
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-[10px] font-bold text-[#7982a9] mb-1">
+                                                    Body Text Color
+                                                </label>
+                                                <div className="flex items-center gap-2 p-1.5 bg-[#0f111a] border border-[#292e42] rounded-xl">
+                                                    <input
+                                                        type="color"
+                                                        value={bodyTextColor}
+                                                        onChange={(e) => { setBodyTextColor(e.target.value); setCardTheme('custom'); }}
+                                                        className="w-7 h-7 rounded-lg cursor-pointer bg-transparent border-0"
+                                                    />
+                                                    <span className="text-xs font-mono text-[#c0caf5]">{bodyTextColor}</span>
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-[10px] font-bold text-[#7982a9] mb-1">
+                                                    Accent / Badge Color
+                                                </label>
+                                                <div className="flex items-center gap-2 p-1.5 bg-[#0f111a] border border-[#292e42] rounded-xl">
+                                                    <input
+                                                        type="color"
+                                                        value={accentColor}
+                                                        onChange={(e) => { setAccentColor(e.target.value); setCardTheme('custom'); }}
+                                                        className="w-7 h-7 rounded-lg cursor-pointer bg-transparent border-0"
+                                                    />
+                                                    <span className="text-xs font-mono text-[#c0caf5]">{accentColor}</span>
+                                                </div>
+                                            </div>
+
+                                            <div>
+                                                <label className="block text-[10px] font-bold text-[#7982a9] mb-1">
+                                                    Badge Pill Text
+                                                </label>
+                                                <input
+                                                    type="text"
+                                                    value={badgeText}
+                                                    onChange={(e) => setBadgeText(e.target.value)}
+                                                    className="w-full px-2.5 py-2 rounded-xl bg-[#0f111a] border border-[#292e42] text-xs text-[#c0caf5] font-semibold outline-none"
+                                                    placeholder="e.g. FLASH SALE"
+                                                />
+                                            </div>
+                                        </div>
+
+                                        {/* Action Button: Auto Generate Banner */}
+                                        <div className="pt-2">
+                                            <button
+                                                type="button"
+                                                onClick={generateColorCardBanner}
+                                                disabled={isGeneratingBanner || uploading}
+                                                className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md disabled:opacity-50"
+                                            >
+                                                {isGeneratingBanner ? (
+                                                    <>
+                                                        <FiLoader className="w-4 h-4 animate-spin" />
+                                                        <span>Generating & Uploading Card Banner...</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <span>🪄 Auto-Generate & Attach Colorful Card Banner</span>
+                                                    </>
+                                                )}
+                                            </button>
+                                            <p className="text-[10px] text-[#7982a9] mt-1.5 text-center">
+                                                Creates a crisp 1024x512 card image with your colors & text for lock screens & web notifications.
+                                            </p>
+                                        </div>
+                                    </div>
+
                                     <div>
                                         <label className="block text-xs font-bold text-[#7982a9] mb-1.5 uppercase tracking-wider">
                                             Notification Banner Image (Optional)
@@ -396,22 +853,39 @@ const AdminNotifications = () => {
                                             <span>5G • 85%</span>
                                         </div>
 
-                                        <div className="p-3.5 bg-[#1f2335]/95 backdrop-blur-md rounded-2xl border border-[#414868]/60 shadow-xl space-y-2">
+                                        <div 
+                                            style={{
+                                                background: isGradient ? `linear-gradient(135deg, ${bgColor}, ${bgGradientEnd})` : bgColor,
+                                                borderColor: accentColor || '#414868'
+                                            }}
+                                            className="p-3.5 backdrop-blur-md rounded-2xl border shadow-xl space-y-2 transition-all duration-300"
+                                        >
                                             <div className="flex items-center justify-between text-[11px]">
-                                                <div className="flex items-center gap-1.5 font-bold text-[#c0caf5]">
-                                                    <div className="w-4 h-4 bg-gradient-to-br from-[#7aa2f7] to-[#bb9af7] rounded flex items-center justify-center text-[9px] font-black text-[#1a1b26]">
+                                                <div className="flex items-center gap-1.5 font-bold" style={{ color: textColor }}>
+                                                    <div 
+                                                        style={{ backgroundColor: accentColor || '#7aa2f7' }}
+                                                        className="w-4 h-4 rounded flex items-center justify-center text-[9px] font-black text-white"
+                                                    >
                                                         RG
                                                     </div>
                                                     <span>RG Basket</span>
+                                                    {badgeText && (
+                                                        <span 
+                                                            style={{ backgroundColor: accentColor || '#10B981', color: '#FFFFFF' }}
+                                                            className="text-[9px] px-1.5 py-0.2 rounded font-black tracking-wider shadow-sm"
+                                                        >
+                                                            {badgeText}
+                                                        </span>
+                                                    )}
                                                 </div>
-                                                <span className="text-[10px] text-[#565f89]">now</span>
+                                                <span className="text-[10px]" style={{ color: bodyTextColor, opacity: 0.8 }}>now</span>
                                             </div>
 
                                             <div>
-                                                <h5 className="text-xs font-black text-white">
+                                                <h5 className="text-xs font-black" style={{ color: textColor }}>
                                                     {title || 'Flash Sale Live! ⚡'}
                                                 </h5>
-                                                <p className="text-[11px] text-[#a9b1d6] mt-0.5 leading-snug">
+                                                <p className="text-[11px] mt-0.5 leading-snug" style={{ color: bodyTextColor }}>
                                                     {body || 'Get 20% OFF on all fresh fruits and vegetables with express delivery...'}
                                                 </p>
                                             </div>
@@ -427,9 +901,9 @@ const AdminNotifications = () => {
                                                 </div>
                                             )}
 
-                                            <div className="pt-1 flex items-center justify-between text-[10px] text-[#7aa2f7] border-t border-white/5">
+                                            <div className="pt-1 flex items-center justify-between text-[10px] border-t border-white/10" style={{ color: textColor }}>
                                                 <span>Opens: {targetPath}</span>
-                                                <span>Tap to view →</span>
+                                                <span style={{ color: accentColor }}>Tap to view →</span>
                                             </div>
                                         </div>
                                     </div>

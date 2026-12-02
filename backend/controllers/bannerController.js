@@ -1,10 +1,31 @@
 const Banner = require('../models/Banner');
-const { cloudinary } = require('../services/cloudinary');
+const { deleteFromCloudinary } = require('../services/cloudinary');
 
-// Get all active banners
+const buildSectionFilter = (sectionKey) => {
+    const key = (sectionKey || 'hero').trim();
+    if (key === 'all') return {};
+    if (key === 'hero') {
+        return {
+            $or: [
+                { sectionKey: 'hero' },
+                { sectionKey: { $exists: false } },
+                { sectionKey: '' },
+                { sectionKey: null }
+            ]
+        };
+    }
+    return { sectionKey: key };
+};
+
+// Get active banners (optionally filtered by sectionKey, defaults to 'hero')
 exports.getBanners = async (req, res) => {
     try {
-        const banners = await Banner.find({ isActive: true }).sort({ order: 1 });
+        const { sectionKey } = req.query;
+        const query = {
+            isActive: true,
+            ...buildSectionFilter(sectionKey)
+        };
+        const banners = await Banner.find(query).sort({ order: 1, createdAt: 1 });
         res.json({
             success: true,
             banners
@@ -17,10 +38,12 @@ exports.getBanners = async (req, res) => {
     }
 };
 
-// Admin: Get all banners (including inactive)
+// Admin: Get all banners (optionally filtered by sectionKey)
 exports.getAllBannersAdmin = async (req, res) => {
     try {
-        const banners = await Banner.find().sort({ order: 1 });
+        const { sectionKey } = req.query;
+        const query = sectionKey ? buildSectionFilter(sectionKey) : {};
+        const banners = await Banner.find(query).sort({ order: 1, createdAt: 1 });
         res.json({
             success: true,
             banners
@@ -36,7 +59,7 @@ exports.getAllBannersAdmin = async (req, res) => {
 // Admin: Create a new banner
 exports.createBanner = async (req, res) => {
     try {
-        const bannerData = req.body;
+        const bannerData = { ...req.body };
 
         if (req.file) {
             bannerData.imageUrl = req.file.path;
@@ -46,6 +69,8 @@ exports.createBanner = async (req, res) => {
                 message: 'Image is required'
             });
         }
+
+        bannerData.sectionKey = (bannerData.sectionKey && String(bannerData.sectionKey).trim()) || 'hero';
 
         const banner = new Banner(bannerData);
         await banner.save();
@@ -66,21 +91,18 @@ exports.createBanner = async (req, res) => {
 // Admin: Update a banner
 exports.updateBanner = async (req, res) => {
     try {
-        const bannerData = req.body;
+        const bannerData = { ...req.body };
         const bannerId = req.params.id;
+
+        if (bannerData.sectionKey !== undefined) {
+            bannerData.sectionKey = String(bannerData.sectionKey).trim() || 'hero';
+        }
 
         if (req.file) {
             // If new image is uploaded, delete old one from Cloudinary
             const oldBanner = await Banner.findById(bannerId);
             if (oldBanner && oldBanner.imageUrl) {
-                try {
-                    const urlParts = oldBanner.imageUrl.split('/');
-                    const filename = urlParts[urlParts.length - 1];
-                    const publicId = filename.split('.')[0];
-                    await cloudinary.uploader.destroy(`rgbasket-products/${publicId}`);
-                } catch (deleteError) {
-                    console.error('Error deleting old banner image:', deleteError);
-                }
+                await deleteFromCloudinary(oldBanner.imageUrl);
             }
             bannerData.imageUrl = req.file.path;
         }
@@ -124,14 +146,7 @@ exports.deleteBanner = async (req, res) => {
 
         // Delete image from Cloudinary
         if (banner.imageUrl) {
-            try {
-                const urlParts = banner.imageUrl.split('/');
-                const filename = urlParts[urlParts.length - 1];
-                const publicId = filename.split('.')[0];
-                await cloudinary.uploader.destroy(`rgbasket-products/${publicId}`);
-            } catch (deleteError) {
-                console.error('Error deleting banner image:', deleteError);
-            }
+            await deleteFromCloudinary(banner.imageUrl);
         }
 
         await Banner.findByIdAndDelete(req.params.id);
@@ -184,14 +199,16 @@ exports.createMultipleBanners = async (req, res) => {
             });
         }
 
+        const sectionKey = (req.body?.sectionKey && String(req.body.sectionKey).trim()) || 'hero';
         const banners = [];
-        const lastBanner = await Banner.findOne().sort({ order: -1 });
+        const lastBanner = await Banner.findOne(buildSectionFilter(sectionKey)).sort({ order: -1 });
         let startOrder = lastBanner ? lastBanner.order + 1 : 0;
 
         for (const file of req.files) {
             const banner = new Banner({
                 imageUrl: file.path,
                 altText: 'RG Basket Banner',
+                sectionKey,
                 order: startOrder++
             });
             await banner.save();

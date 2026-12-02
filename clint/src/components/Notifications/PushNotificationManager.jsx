@@ -57,12 +57,23 @@ const PushNotificationManager = () => {
         }
     };
 
-    const showBeautifulToast = (title, body, imageUrl, clickAction = '/') => {
+    const showBeautifulToast = (title, body, imageUrl, clickAction = '/', styleData = {}) => {
+        const bgGradient = styleData?.bgGradient;
+        const bgColor = styleData?.bgColor;
+        const textColor = styleData?.textColor;
+        const accentColor = styleData?.accentColor;
+        const hasCustomBg = Boolean(bgGradient || bgColor);
+
         toast.custom((t) => (
             <div
+                style={hasCustomBg ? {
+                    background: bgGradient || bgColor,
+                    borderColor: accentColor || 'rgba(255,255,255,0.2)',
+                    boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.4)'
+                } : undefined}
                 className={`${
                     t.visible ? 'animate-enter' : 'animate-leave'
-                } max-w-md w-full bg-white dark:bg-gray-950 shadow-2xl rounded-2xl pointer-events-auto flex flex-col overflow-hidden border border-gray-100 dark:border-gray-900 transition-all duration-300 cursor-pointer hover:shadow-emerald-100/50`}
+                } max-w-md w-full ${hasCustomBg ? '' : 'bg-white dark:bg-gray-950'} shadow-2xl rounded-2xl pointer-events-auto flex flex-col overflow-hidden border border-gray-100 dark:border-gray-900 transition-all duration-300 cursor-pointer hover:shadow-emerald-100/50`}
                 onClick={() => {
                     toast.dismiss(t.id);
                     if (clickAction) {
@@ -71,14 +82,23 @@ const PushNotificationManager = () => {
                 }}
             >
                 <div className="p-4 flex items-start gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                    <div 
+                        style={accentColor ? { backgroundColor: `${accentColor}25`, borderColor: `${accentColor}50` } : undefined}
+                        className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0 border border-transparent"
+                    >
                         <span className="text-xl">🛒</span>
                     </div>
                     <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold text-gray-900 dark:text-white truncate">
+                        <p 
+                            style={textColor ? { color: textColor } : undefined}
+                            className="text-sm font-bold text-gray-900 dark:text-white truncate"
+                        >
                             {title}
                         </p>
-                        <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed">
+                        <p 
+                            style={textColor ? { color: textColor, opacity: 0.9 } : undefined}
+                            className="mt-0.5 text-xs text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed"
+                        >
                             {body}
                         </p>
                     </div>
@@ -87,6 +107,7 @@ const PushNotificationManager = () => {
                             e.stopPropagation();
                             toast.dismiss(t.id);
                         }}
+                        style={textColor ? { color: textColor, opacity: 0.75 } : undefined}
                         className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors text-xs font-bold px-2 py-1 shrink-0"
                     >
                         Dismiss
@@ -138,9 +159,9 @@ const PushNotificationManager = () => {
                         console.log('Foreground message received:', payload);
                         const title = payload.notification?.title || (payload.data && payload.data.title) || 'RG Basket';
                         const body = payload.notification?.body || (payload.data && payload.data.body) || '';
-                        const imageUrl = payload.notification?.image || (payload.data && (payload.data.image || payload.data.imageUrl)) || null;
+                        const imageUrl = payload.notification?.image || payload.notification?.imageUrl || (payload.data && (payload.data.image || payload.data.imageUrl)) || null;
                         const path = (payload.data && payload.data.path) || '/';
-                        showBeautifulToast(title, body, imageUrl, path);
+                        showBeautifulToast(title, body, imageUrl, path, payload.data || {});
                     });
                 } else {
                     console.warn('⚠️ No token generated');
@@ -168,6 +189,20 @@ const PushNotificationManager = () => {
         // causing duplicate token saves and registration events.
         await PushNotifications.removeAllListeners();
 
+        // Ensure default high-importance notification channel exists on Android for BigPicture expandable images
+        try {
+            await PushNotifications.createChannel({
+                id: 'default',
+                name: 'General Notifications',
+                description: 'Updates, offers, and order notifications',
+                importance: 5,
+                visibility: 1,
+                vibration: true
+            });
+        } catch (chanErr) {
+            console.warn('Notification channel creation notice:', chanErr);
+        }
+
         // Setup Listeners BEFORE Registering
         PushNotifications.addListener('registration', (token) => {
             console.log('📱 Android Token Generated:', token.value);
@@ -184,7 +219,7 @@ const PushNotificationManager = () => {
             const body = notification.body || '';
             const imageUrl = notification.data?.imageUrl || notification.data?.image || notification.image || null;
             const path = notification.data?.path || '/';
-            showBeautifulToast(title, body, imageUrl, path);
+            showBeautifulToast(title, body, imageUrl, path, notification.data || {});
         });
 
         await PushNotifications.register();

@@ -5,6 +5,22 @@ const { uploadProductImages } = require('../middleware/upload');
 const { authenticateAdmin } = require('../middleware/auth');
 const { cache, clearCache, cacheKeys } = require("../services/redis");
 
+const VEG_GUARANTEE_BANNER = 'https://res.cloudinary.com/dwdgkzlma/image/upload/v1795626614/rgbasket-banners/veg_quality_guarantee.jpg';
+const NONVEG_GUARANTEE_BANNER = 'https://res.cloudinary.com/dwdgkzlma/image/upload/v1795626614/rgbasket-banners/nonveg_quality_guarantee.jpg';
+
+const NON_VEG_KEYWORDS = [
+  'poultry', 'mutton', 'fish', 'seafood', 'meat', 'chicken',
+  'egg', 'prawn', 'goat', 'lamb', 'pork', 'beef', 'duck', 'turkey', 'crab'
+];
+
+function getGuaranteeBannerUrl(category = '', categories = [], name = '') {
+  const catStr = (category || '').toLowerCase();
+  const nameStr = (name || '').toLowerCase();
+  const allCats = Array.isArray(categories) ? categories.map(c => (c || '').toLowerCase()) : [];
+  const isNonVeg = NON_VEG_KEYWORDS.some(kw => catStr.includes(kw) || nameStr.includes(kw) || allCats.some(c => c.includes(kw)));
+  return isNonVeg ? NONVEG_GUARANTEE_BANNER : VEG_GUARANTEE_BANNER;
+}
+
 // GET all products with filtering and pagination
 router.get('/', async (req, res) => {
   try {
@@ -20,29 +36,37 @@ router.get('/', async (req, res) => {
     } = req.query;
 
     // Build query
-    let query = { active: true };
+    const andConditions = [{ active: true }];
 
     if (category) {
-      query.category = category;
+      const catRegex = new RegExp(category, 'i');
+      andConditions.push({
+        $or: [
+          { category: catRegex },
+          { categories: catRegex }
+        ]
+      });
     }
 
     if (search) {
-      query.$text = { $search: search };
+      andConditions.push({ $text: { $search: search } });
     }
 
     if (inStock !== undefined) {
-      query.inStock = inStock === 'true';
+      andConditions.push({ inStock: inStock === 'true' });
     }
 
     if (featured !== undefined) {
-      query.featured = featured === 'true';
+      andConditions.push({ featured: featured === 'true' });
     }
 
-    // Pagination options
+    const query = andConditions.length === 1 ? andConditions[0] : { $and: andConditions };
+
+    // Pagination & sort options (pinned products appear at top by default)
     const options = {
       page: parseInt(page),
       limit: parseInt(limit),
-      sort: { [sortBy]: sortOrder === 'desc' ? -1 : 1 }
+      sort: { isPinned: -1, [sortBy]: sortOrder === 'desc' ? -1 : 1 }
     };
 
     // Execute query
@@ -107,18 +131,21 @@ router.get('/category/:category', async (req, res) => {
     const { category } = req.params;
     const { page = 1, limit = 50000 } = req.query;
 
-    const products = await Product.find({
-      category: { $regex: new RegExp(category, 'i') },
+    const categoryRegex = new RegExp(category, 'i');
+    const query = {
+      $or: [
+        { category: categoryRegex },
+        { categories: categoryRegex }
+      ],
       active: true
-    })
-      .sort({ createdAt: -1 })
+    };
+
+    const products = await Product.find(query)
+      .sort({ isPinned: -1, inStock: -1, createdAt: -1 })
       .limit(limit * 1)
       .skip((page - 1) * limit);
 
-    const total = await Product.countDocuments({
-      category: { $regex: new RegExp(category, 'i') },
-      active: true
-    });
+    const total = await Product.countDocuments(query);
 
     res.json({
       success: true,
@@ -183,6 +210,59 @@ router.post('/', authenticateAdmin, uploadProductImages, async (req, res) => {
       productData.isFullCoverImage = productData.isFullCoverImage === true || productData.isFullCoverImage === 'true';
     }
 
+    // Normalize isPinned boolean flag
+    if (productData.isPinned !== undefined) {
+      productData.isPinned = productData.isPinned === true || productData.isPinned === 'true';
+    }
+
+    // Normalize special request fields
+    if (productData.isSpecialRequest !== undefined) {
+      productData.isSpecialRequest = productData.isSpecialRequest === true || productData.isSpecialRequest === 'true';
+    }
+    if (productData.isWholeFishOnly !== undefined) {
+      productData.isWholeFishOnly = productData.isWholeFishOnly === true || productData.isWholeFishOnly === 'true';
+    }
+    if (productData.approxPriceMin !== undefined) {
+      productData.approxPriceMin = Number(productData.approxPriceMin) || 0;
+    }
+    if (productData.approxPriceMax !== undefined) {
+      productData.approxPriceMax = Number(productData.approxPriceMax) || 0;
+    }
+    if (productData.approxPriceUnit !== undefined) {
+      productData.approxPriceUnit = String(productData.approxPriceUnit).trim() || 'kg';
+    }
+    if (productData.specialRequestBlackoutDays !== undefined) {
+      if (typeof productData.specialRequestBlackoutDays === 'string') {
+        try {
+          productData.specialRequestBlackoutDays = JSON.parse(productData.specialRequestBlackoutDays);
+        } catch (e) {
+          productData.specialRequestBlackoutDays = productData.specialRequestBlackoutDays.split(',').map(s => s.trim()).filter(Boolean);
+        }
+      }
+      if (!Array.isArray(productData.specialRequestBlackoutDays)) {
+        productData.specialRequestBlackoutDays = [];
+      }
+    }
+
+    // Parse categories if sent as JSON string or comma-separated
+    if (productData.categories !== undefined) {
+      if (typeof productData.categories === 'string') {
+        try {
+          productData.categories = JSON.parse(productData.categories);
+        } catch (e) {
+          productData.categories = productData.categories.split(',').map(s => s.trim()).filter(Boolean);
+        }
+      }
+      if (Array.isArray(productData.categories)) {
+        productData.categories = productData.categories.map(s => String(s).trim()).filter(Boolean);
+        if (productData.categories.length > 0 && (!productData.category || !productData.categories.includes(productData.category))) {
+          productData.category = productData.categories[0];
+        }
+      }
+    } else if (productData.category) {
+      productData.categories = [String(productData.category).trim()];
+    }
+
     // Handle images with ordering support
     let imagesOrder = null;
     if (productData.imagesOrder) {
@@ -213,6 +293,13 @@ router.post('/', authenticateAdmin, uploadProductImages, async (req, res) => {
       }
     } else if (req.files && req.files.length > 0) {
       productData.images = req.files.map(file => file.path); // Cloudinary URL
+    }
+
+    // Ensure guarantee vector banner is attached as the last image without duplicating
+    if (Array.isArray(productData.images) && productData.images.length > 0) {
+      const cleanImgs = productData.images.filter(img => typeof img === 'string' && !img.includes('quality_guarantee'));
+      const banner = getGuaranteeBannerUrl(productData.category, productData.categories, productData.name);
+      productData.images = [...cleanImgs, banner];
     }
 
     const product = new Product(productData);
@@ -256,6 +343,59 @@ router.put('/:id', authenticateAdmin, uploadProductImages, async (req, res) => {
     // Normalize isFullCoverImage boolean flag
     if (productData.isFullCoverImage !== undefined) {
       productData.isFullCoverImage = productData.isFullCoverImage === true || productData.isFullCoverImage === 'true';
+    }
+
+    // Normalize isPinned boolean flag
+    if (productData.isPinned !== undefined) {
+      productData.isPinned = productData.isPinned === true || productData.isPinned === 'true';
+    }
+
+    // Normalize special request fields
+    if (productData.isSpecialRequest !== undefined) {
+      productData.isSpecialRequest = productData.isSpecialRequest === true || productData.isSpecialRequest === 'true';
+    }
+    if (productData.isWholeFishOnly !== undefined) {
+      productData.isWholeFishOnly = productData.isWholeFishOnly === true || productData.isWholeFishOnly === 'true';
+    }
+    if (productData.approxPriceMin !== undefined) {
+      productData.approxPriceMin = Number(productData.approxPriceMin) || 0;
+    }
+    if (productData.approxPriceMax !== undefined) {
+      productData.approxPriceMax = Number(productData.approxPriceMax) || 0;
+    }
+    if (productData.approxPriceUnit !== undefined) {
+      productData.approxPriceUnit = String(productData.approxPriceUnit).trim() || 'kg';
+    }
+    if (productData.specialRequestBlackoutDays !== undefined) {
+      if (typeof productData.specialRequestBlackoutDays === 'string') {
+        try {
+          productData.specialRequestBlackoutDays = JSON.parse(productData.specialRequestBlackoutDays);
+        } catch (e) {
+          productData.specialRequestBlackoutDays = productData.specialRequestBlackoutDays.split(',').map(s => s.trim()).filter(Boolean);
+        }
+      }
+      if (!Array.isArray(productData.specialRequestBlackoutDays)) {
+        productData.specialRequestBlackoutDays = [];
+      }
+    }
+
+    // Parse categories if sent as JSON string or comma-separated
+    if (productData.categories !== undefined) {
+      if (typeof productData.categories === 'string') {
+        try {
+          productData.categories = JSON.parse(productData.categories);
+        } catch (e) {
+          productData.categories = productData.categories.split(',').map(s => s.trim()).filter(Boolean);
+        }
+      }
+      if (Array.isArray(productData.categories)) {
+        productData.categories = productData.categories.map(s => String(s).trim()).filter(Boolean);
+        if (productData.categories.length > 0 && (!productData.category || !productData.categories.includes(productData.category))) {
+          productData.category = productData.categories[0];
+        }
+      }
+    } else if (productData.category) {
+      productData.categories = [String(productData.category).trim()];
     }
 
     const oldProduct = await Product.findById(req.params.id);
@@ -321,6 +461,17 @@ router.put('/:id', authenticateAdmin, uploadProductImages, async (req, res) => {
           }
         }
       }
+    }
+
+    // Ensure guarantee vector banner is attached as the last image without duplicating
+    if (Array.isArray(productData.images) && productData.images.length > 0) {
+      const cleanImgs = productData.images.filter(img => typeof img === 'string' && !img.includes('quality_guarantee'));
+      const banner = getGuaranteeBannerUrl(
+        productData.category || oldProduct.category,
+        productData.categories || oldProduct.categories,
+        productData.name || oldProduct.name
+      );
+      productData.images = [...cleanImgs, banner];
     }
 
     const product = await Product.findByIdAndUpdate(
@@ -421,10 +572,47 @@ router.patch('/bulk/update', authenticateAdmin, async (req, res) => {
   }
 });
 
+// TOGGLE PIN status (Admin only - supports PATCH and PUT)
+const toggleProductPin = async (req, res) => {
+  try {
+    const product = await Product.findById(req.params.id);
+    if (!product) {
+      return res.status(404).json({
+        success: false,
+        message: 'Product not found'
+      });
+    }
+
+    if (req.body.isPinned !== undefined) {
+      product.isPinned = req.body.isPinned === true || req.body.isPinned === 'true';
+    } else {
+      product.isPinned = !product.isPinned;
+    }
+
+    await product.save();
+
+    res.json({
+      success: true,
+      message: `Product ${product.isPinned ? 'pinned' : 'unpinned'} successfully`,
+      product
+    });
+  } catch (error) {
+    console.error('Error toggling pin:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error toggling pin status'
+    });
+  }
+};
+router.patch('/:id/pin', authenticateAdmin, toggleProductPin);
+router.put('/:id/pin', authenticateAdmin, toggleProductPin);
+
 // GET categories list
 router.get('/data/categories', cache(3600), async (req, res) => {
   try {
-    const categories = await Product.distinct('category', { active: true });
+    const cats1 = await Product.distinct('category', { active: true });
+    const cats2 = await Product.distinct('categories', { active: true });
+    const categories = Array.from(new Set([...cats1, ...cats2].filter(Boolean))).sort();
     res.json({
       success: true,
       categories

@@ -281,13 +281,13 @@ const Navbar = ({ onLocationClick, onProfileToggle }) => {
       <header className={`w-full ${isNonVegTheme ? 'bg-red-50/95' : 'bg-white/95'} backdrop-blur-md shadow-md z-[100] sticky top-0`}>
         {/* Desktop */}
         {!isMobile && (
-          <div className="container mx-auto flex items-center justify-between py-2 px-4 gap-4">
-            <div className="flex items-center gap-6">
+          <div className="container mx-auto flex items-center justify-between py-2 px-4 gap-3 lg:gap-4">
+            <div className="flex items-center gap-2 lg:gap-3 shrink-0">
               <LogoSection />
               <CompactInfoPill />
               <HeaderSlotSelector />
             </div>
-            <div className="flex-1 max-w-md">
+            <div className="flex-1 max-w-sm lg:max-w-md min-w-0">
               <Search />
             </div>
             <DesktopNav

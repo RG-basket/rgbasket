@@ -21,6 +21,12 @@ const bannerSchema = new mongoose.Schema({
         type: Number,
         default: 0,
     },
+    sectionKey: {
+        type: String,
+        default: 'hero',
+        trim: true,
+        index: true,
+    },
     duration: {
         type: Number,
         default: 5000, // 5 seconds

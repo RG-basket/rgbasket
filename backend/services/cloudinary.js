@@ -55,8 +55,29 @@ const proofStorage = new CloudinaryStorage({
   },
 });
 
+const notificationBannerStorage = new CloudinaryStorage({
+  cloudinary: cloudinary,
+  params: {
+    folder: 'rgbasket-notifications',
+    format: async (req, file) => 'jpg',
+    transformation: [
+      {
+        width: 1024,
+        height: 512,
+        crop: 'limit',
+        quality: 'auto:good',
+        fetch_format: 'jpg'
+      }
+    ]
+  },
+});
+
 const deleteFromCloudinary = async (url) => {
   if (!url || !url.includes('cloudinary')) return;
+  // Never delete shared system guarantee / quality banner images
+  if (url.includes('veg_quality_guarantee') || url.includes('nonveg_quality_guarantee') || url.includes('rgbasket-banners/')) {
+    return;
+  }
   try {
     // Extract public_id: everything after /upload/v.../ and before the extension
     const parts = url.split('/');
@@ -74,4 +95,4 @@ const deleteFromCloudinary = async (url) => {
   }
 };
 
-module.exports = { cloudinary, storage, complaintStorage, riderStorage, proofStorage, deleteFromCloudinary };
+module.exports = { cloudinary, storage, complaintStorage, riderStorage, proofStorage, notificationBannerStorage, deleteFromCloudinary };

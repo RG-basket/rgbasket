@@ -193,6 +193,7 @@ app.use('/api/feeds', require('./routes/feeds'));
 app.use('/api/sitemap', require('./routes/sitemap'));
 app.use('/api/delivery-partners', deliveryPartnerRoutes);
 app.use('/api/reward-settings', rewardSettingsRoutes);
+app.use('/api/layout', require('./routes/layout'));
 
 
 // Your existing routes

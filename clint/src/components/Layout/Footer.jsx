@@ -64,8 +64,7 @@ const Footer = () => {
   ];
 
   return (
-    <footer className="relative bg-gradient-to-br from-emerald-50 via-white to-emerald-50/50 pt-12 md:pt-20 pb-28 md:pb-10 overflow-hidden border-t border-emerald-100/50">
-      {/* Decorative Background Blobs */}
+    <footer className="relative bg-gradient-to-br from-emerald-50 via-white to-emerald-50/50 pt-3 md:pt-10 pb-24 md:pb-10 overflow-hidden border-t border-emerald-100/50">
       {/* Decorative Background Blobs */}
       <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none z-0">
         <motion.div
@@ -80,7 +79,140 @@ const Footer = () => {
         />
       </div>
 
-      <div className="container mx-auto px-6 md:px-12 lg:px-20 relative z-10">
+      {/* ======================================================== */}
+      {/* MOBILE APP-STYLE VIEW (COMPACT, BEAUTIFUL & APP-LIKE)    */}
+      {/* ======================================================== */}
+      <div className="block md:hidden px-4 relative z-10 space-y-4">
+        {/* Top Card: Brand + 1-Tap Help/WhatsApp Button */}
+        <div className="bg-white/95 backdrop-blur-md rounded-2xl p-4 border border-emerald-100 shadow-xs">
+          <div className="flex items-center justify-between">
+            <Link to="/" className="flex items-center gap-2.5">
+              <img
+                src={Logo}
+                alt="RG Basket"
+                className="w-8 h-8 object-contain"
+              />
+              <div>
+                <div className="text-[15px] font-black tracking-tight leading-tight">
+                  <span className="text-black">RG</span> <span className="text-emerald-600">Basket</span>
+                </div>
+                <span className="text-[9.5px] text-gray-400 font-bold uppercase tracking-wider block">Farm-to-Fork Odisha</span>
+              </div>
+            </Link>
+
+            {/* Quick 1-Tap WhatsApp Support Action */}
+            <a
+              href="https://wa.me/919078771530"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-600 text-white text-[11px] font-bold shadow-xs active:scale-95 transition-transform"
+            >
+              <FaWhatsapp size={13} />
+              <span>Help & Chat</span>
+            </a>
+          </div>
+
+          <p className="text-[11px] text-gray-500 mt-2.5 leading-relaxed line-clamp-2">
+            Empowering Odisha's farmers with farm-to-fork fresh produce delivered straight to your doorstep.
+          </p>
+        </div>
+
+        {/* Quick Links & Policies - Native App-Style Pills */}
+        <div className="bg-white/90 backdrop-blur-md rounded-2xl p-3.5 border border-emerald-100 shadow-xs">
+          <div className="text-[10px] font-extrabold text-gray-400 uppercase tracking-wider mb-2 px-0.5">
+            Quick Navigation & Policies
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { text: "Shop All", url: "/products/all" },
+              { text: "About Us", url: "/about" },
+              { text: "Contact", url: "/contact-us" },
+              { text: "FAQs", url: "/faq" },
+              { text: "Shipping", url: "/shipping-policy" },
+              { text: "Refunds", url: "/refund-policy" },
+              { text: "Privacy", url: "/privacy" },
+              { text: "Terms", url: "/terms" },
+            ].map((link, i) => (
+              <Link
+                key={i}
+                to={link.url}
+                className="px-2.5 py-1 text-[11px] font-semibold text-gray-600 bg-gray-50 hover:bg-emerald-50 hover:text-emerald-700 active:bg-emerald-100 rounded-lg border border-gray-100 transition-colors"
+              >
+                {link.text}
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        {/* Social Icons & Location Strip */}
+        <div className="flex items-center justify-between px-1 pt-0.5">
+          <div className="flex items-center gap-1.5 text-[11px] text-gray-500 font-medium">
+            <MapPin size={12} className="text-emerald-600 shrink-0" />
+            <span>Cuttack, Odisha</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <a
+              href="https://www.instagram.com/rg.basket?igsh=MW5peWhqeXIybWdhNA=="
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-7 h-7 rounded-full bg-pink-50 text-pink-600 border border-pink-100 flex items-center justify-center text-xs shadow-xs active:scale-95 transition-transform"
+              aria-label="Instagram"
+            >
+              <FaInstagram />
+            </a>
+            <a
+              href="https://x.com/Rgbasket?t=7aE40eFefW7o51PgcFJk5Q&s=08"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-7 h-7 rounded-full bg-slate-50 text-slate-800 border border-slate-200 flex items-center justify-center text-xs shadow-xs active:scale-95 transition-transform"
+              aria-label="X (Twitter)"
+            >
+              <FaXTwitter />
+            </a>
+            <a
+              href="https://facebook.com/rgbasket"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-7 h-7 rounded-full bg-blue-50 text-blue-600 border border-blue-100 flex items-center justify-center text-xs shadow-xs active:scale-95 transition-transform"
+              aria-label="Facebook"
+            >
+              <FaFacebookF />
+            </a>
+            <a
+              href="https://youtube.com/@rgbasket?si=8p36hGcaKuzr32C-"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-7 h-7 rounded-full bg-red-50 text-red-600 border border-red-100 flex items-center justify-center text-xs shadow-xs active:scale-95 transition-transform"
+              aria-label="YouTube"
+            >
+              <FaYoutube />
+            </a>
+            <a
+              href="mailto:rgbasket.com@gmail.com"
+              className="w-7 h-7 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center text-xs shadow-xs active:scale-95 transition-transform"
+              aria-label="Email"
+            >
+              <Mail size={12} />
+            </a>
+          </div>
+        </div>
+
+        {/* Mobile Bottom Copyright */}
+        <div className="border-t border-emerald-100/70 pt-2.5 flex items-center justify-between text-[10px] text-gray-500 font-medium px-1">
+          <span>© {currentYear} RG Basket</span>
+          <div className="flex items-center gap-1">
+            <span>Made with</span>
+            <Heart className="w-3 h-3 text-red-500 fill-red-500 animate-pulse" />
+            <span>in Odisha</span>
+          </div>
+        </div>
+      </div>
+
+      {/* ======================================================== */}
+      {/* DESKTOP VIEW (100% UNCHANGED AND PRESERVED EXACTLY)      */}
+      {/* ======================================================== */}
+      <div className="hidden md:block container mx-auto px-6 md:px-12 lg:px-20 relative z-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 md:gap-12 lg:gap-8 mb-8 md:mb-16">
 
           {/* Brand Column */}

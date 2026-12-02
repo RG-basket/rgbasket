@@ -108,7 +108,12 @@ const SpecialRequestDetailsModal = ({ isOpen, onClose, product, onProceedToReque
                                 <h3 className="font-bold text-gray-900 text-xs sm:text-sm leading-tight truncate">
                                     {product.name}
                                 </h3>
-                                <div className="mt-0.5 flex items-center gap-1.5">
+                                <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
+                                    {product.isWholeFishOnly && (
+                                        <span className="inline-flex items-center text-[9px] font-bold text-amber-800 bg-amber-50 px-1.5 py-0.2 rounded border border-amber-200">
+                                            🐟 Whole Fish Only
+                                        </span>
+                                    )}
                                     <span className="inline-flex items-center text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/60">
                                         Price on Request
                                     </span>

@@ -80,6 +80,45 @@ router.get('/check/:productId/:dayOfWeek', async (req, res) => {
                     }
                 }
             }
+
+            // 3. Check slot cutoffs (IST timezone aware)
+            const SlotConfig = require('../models/SlotConfig');
+            const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+            const nowYear = now.getFullYear();
+            const nowMonth = String(now.getMonth() + 1).padStart(2, '0');
+            const nowDay = String(now.getDate()).padStart(2, '0');
+            const todayStr = `${nowYear}-${nowMonth}-${nowDay}`;
+
+            const isPastDate = date < todayStr;
+            const isToday = date === todayStr;
+
+            if (isPastDate || isToday) {
+                const allSlots = await SlotConfig.find({ isActive: true });
+                for (const s of allSlots) {
+                    let passed = false;
+                    if (isPastDate) {
+                        passed = true;
+                    } else if (isToday && s.startTime) {
+                        const [hours, minutes] = s.startTime.split(':').map(Number);
+                        const slotTime = new Date(now);
+                        slotTime.setHours(hours, minutes, 0, 0);
+                        const cutoffMin = s.cutoffMinutes !== undefined ? Number(s.cutoffMinutes) : 60;
+                        const cutoffTime = new Date(slotTime.getTime() - (cutoffMin * 60 * 1000));
+                        if (now > cutoffTime) {
+                            passed = true;
+                        }
+                    }
+                    if (passed) {
+                        unavailableSlots.push(s.name);
+                        const clean = s.name.split(' (')[0].trim();
+                        unavailableSlots.push(clean);
+                    }
+                }
+                unavailableSlots = [...new Set(unavailableSlots)];
+                if (isToday) {
+                    reason = reason || 'Morning procurement slots for today have already passed';
+                }
+            }
         }
 
         if (unavailableSlots.length === 0) {

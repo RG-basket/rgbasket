@@ -6,7 +6,7 @@ import axios from 'axios';
 import { useAppContext } from '../../context/AppContext';
 import { useNetworkStatus } from '../../hooks/useNetworkStatus.js';
 
-const BannerCarousel = ({ fallbackBanner }) => {
+const BannerCarousel = ({ fallbackBanner = null, sectionKey = 'hero', hideIfEmpty = false }) => {
     const { API_URL } = useAppContext();
     const navigate = useNavigate();
     const networkStatus = useNetworkStatus();
@@ -17,16 +17,22 @@ const BannerCarousel = ({ fallbackBanner }) => {
 
     const fetchBanners = useCallback(async () => {
         try {
-            const response = await axios.get(`${API_URL}/api/banners`);
-            if (response.data.success && response.data.banners.length > 0) {
+            setIsLoading(true);
+            const response = await axios.get(`${API_URL}/api/banners`, {
+                params: { sectionKey }
+            });
+            if (response.data.success && Array.isArray(response.data.banners)) {
                 setBanners(response.data.banners);
+                setCurrentIndex(0);
+            } else {
+                setBanners([]);
             }
         } catch (error) {
             console.error('Error fetching banners:', error);
         } finally {
             setIsLoading(false);
         }
-    }, [API_URL]);
+    }, [API_URL, sectionKey]);
 
     useEffect(() => {
         if (networkStatus.connected) {
@@ -75,6 +81,7 @@ const BannerCarousel = ({ fallbackBanner }) => {
     };
 
     if (isLoading) {
+        if (hideIfEmpty) return null;
         return (
             <div className="px-2 sm:px-4 md:px-6 lg:px-8 py-2 sm:py-4 md:py-6">
                 <div className="w-full aspect-[7/2] bg-gray-200 animate-pulse rounded-2xl shadow-lg border border-gray-100" />
@@ -83,10 +90,11 @@ const BannerCarousel = ({ fallbackBanner }) => {
     }
 
     if (banners.length === 0) {
+        if (hideIfEmpty) return null;
         return fallbackBanner;
     }
 
-    const activeBanner = banners[currentIndex];
+    const activeBanner = banners[currentIndex] || banners[0];
 
     return (
         <section

@@ -48,6 +48,19 @@ try {
     console.error('❌ Firebase Admin init error:', error);
 }
 
+
+const normalizeBannerUrl = (rawUrl) => {
+    if (!rawUrl) return '';
+    let url = String(rawUrl).trim();
+    if (url.startsWith('http://')) {
+        url = url.replace('http://', 'https://');
+    }
+    if (url.includes('res.cloudinary.com')) {
+        url = url.replace(/\.webp($|\?)/i, '.jpg$1');
+    }
+    return url;
+};
+
 const FirebaseAdminService = {
     /**
      * Send notification to a specific user
@@ -76,10 +89,7 @@ const FirebaseAdminService = {
             const tokenList = Array.from(tokens);
             if (tokenList.length === 0) return null;
 
-            let bannerUrl = (data && (data.imageUrl || data.image)) ? String(data.imageUrl || data.image).trim() : '';
-            if (bannerUrl.startsWith('http://')) {
-                bannerUrl = bannerUrl.replace('http://', 'https://');
-            }
+            const bannerUrl = normalizeBannerUrl(data && (data.imageUrl || data.image));
 
             const sanitizedData = {};
             if (data && typeof data === 'object') {
@@ -87,7 +97,9 @@ const FirebaseAdminService = {
                     if (v !== undefined && v !== null) sanitizedData[k] = String(v);
                 });
             }
-            sanitizedData.click_action = 'FLUTTER_NOTIFICATION_CLICK'; // For legacy mobile
+            sanitizedData.title = String(title || '');
+            sanitizedData.body = String(body || '');
+            sanitizedData.click_action = 'FLUTTER_NOTIFICATION_CLICK';
             if (bannerUrl) {
                 sanitizedData.image = bannerUrl;
                 sanitizedData.imageUrl = bannerUrl;
@@ -100,15 +112,26 @@ const FirebaseAdminService = {
                     ...(bannerUrl ? { imageUrl: bannerUrl } : {})
                 },
                 android: {
+                    priority: 'high',
                     notification: {
+                        title,
+                        body,
+                        channelId: 'default',
                         icon: 'ic_stat_notification',
-                        color: '#10B981',
+                        color: (data && data.accentColor) ? String(data.accentColor) : '#10B981',
                         ...(bannerUrl ? { imageUrl: bannerUrl } : {})
                     }
                 },
                 ...(bannerUrl ? {
                     webpush: {
+                        headers: {
+                            Urgency: 'high'
+                        },
                         notification: {
+                            title,
+                            body,
+                            icon: '/favicon.png',
+                            badge: '/favicon.png',
                             image: bannerUrl
                         }
                     }
@@ -161,10 +184,7 @@ const FirebaseAdminService = {
             const tokenList = Array.from(allTokens);
             if (tokenList.length === 0) return { successCount: 0 };
 
-            let bannerUrl = (data && (data.imageUrl || data.image)) ? String(data.imageUrl || data.image).trim() : '';
-            if (bannerUrl.startsWith('http://')) {
-                bannerUrl = bannerUrl.replace('http://', 'https://');
-            }
+            const bannerUrl = normalizeBannerUrl(data && (data.imageUrl || data.image));
 
             const sanitizedData = {};
             if (data && typeof data === 'object') {
@@ -172,6 +192,9 @@ const FirebaseAdminService = {
                     if (v !== undefined && v !== null) sanitizedData[k] = String(v);
                 });
             }
+            sanitizedData.title = String(title || '');
+            sanitizedData.body = String(body || '');
+            sanitizedData.click_action = 'FLUTTER_NOTIFICATION_CLICK';
             if (bannerUrl) {
                 sanitizedData.image = bannerUrl;
                 sanitizedData.imageUrl = bannerUrl;
@@ -192,15 +215,26 @@ const FirebaseAdminService = {
                         ...(bannerUrl ? { imageUrl: bannerUrl } : {})
                     },
                     android: {
+                        priority: 'high',
                         notification: {
+                            title,
+                            body,
+                            channelId: 'default',
                             icon: 'ic_stat_notification',
-                            color: '#10B981',
+                            color: (data && data.accentColor) ? String(data.accentColor) : '#10B981',
                             ...(bannerUrl ? { imageUrl: bannerUrl } : {})
                         }
                     },
                     ...(bannerUrl ? {
                         webpush: {
+                            headers: {
+                                Urgency: 'high'
+                            },
                             notification: {
+                                title,
+                                body,
+                                icon: '/favicon.png',
+                                badge: '/favicon.png',
                                 image: bannerUrl
                             }
                         }

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { X, Save, Upload, Plus, Trash2, ArrowLeft, Package, DollarSign, Layers, Image as ImageIcon, Settings, Info, Sparkles, ChevronLeft, ChevronRight, Star } from 'lucide-react';
+import { X, Save, Upload, Plus, Trash2, ArrowLeft, Package, DollarSign, Layers, Image as ImageIcon, Settings, Info, Sparkles, ChevronLeft, ChevronRight, Star, Calendar } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useParams, useNavigate } from 'react-router-dom';
 import AdminLayoutDark from './AdminLayoutDark';
@@ -19,6 +19,8 @@ const ProductFormDark = () => {
         name: '',
         description: [''],
         category: '',
+        categories: [],
+        isPinned: false,
         weights: [{ weight: '', price: '', offerPrice: '', unit: 'kg', customizationCharge: 0 }],
         stock: 0,
         lowStockThreshold: 10,
@@ -29,7 +31,12 @@ const ProductFormDark = () => {
         availableSlots: [],
         isCustomizable: false,
         isSpecialRequest: false,
+        isWholeFishOnly: false,
         specialRequestInfo: '',
+        approxPriceMin: '',
+        approxPriceMax: '',
+        approxPriceUnit: 'kg',
+        specialRequestBlackoutDays: ['Monday'],
         customizationCharges: [],
         isFullCoverImage: false
     });
@@ -78,10 +85,16 @@ const ProductFormDark = () => {
 
             if (data.success) {
                 const product = data.product;
+                const loadedCategories = Array.isArray(product.categories) && product.categories.length > 0
+                    ? product.categories
+                    : (product.category ? [product.category] : []);
+
                 setFormData({
                     name: product.name,
                     description: product.description || [''],
-                    category: product.category,
+                    category: product.category || loadedCategories[0] || '',
+                    categories: loadedCategories,
+                    isPinned: Boolean(product.isPinned),
                     weights: product.weights?.map(w => ({ ...w, customizationCharge: w.customizationCharge || 0 })) || [{ weight: '', price: '', offerPrice: '', unit: 'kg', customizationCharge: 0 }],
                     stock: product.stock,
                     lowStockThreshold: product.lowStockThreshold || 10,
@@ -92,14 +105,22 @@ const ProductFormDark = () => {
                     availableSlots: product.availableSlots || [],
                     isCustomizable: product.isCustomizable || false,
                     isSpecialRequest: product.isSpecialRequest || false,
+                    isWholeFishOnly: Boolean(product.isWholeFishOnly),
                     specialRequestInfo: product.specialRequestInfo || '',
+                    approxPriceMin: product.approxPriceMin ?? '',
+                    approxPriceMax: product.approxPriceMax ?? '',
+                    approxPriceUnit: product.approxPriceUnit || 'kg',
+                    specialRequestBlackoutDays: Array.isArray(product.specialRequestBlackoutDays) ? product.specialRequestBlackoutDays : [],
                     customizationCharges: product.customizationCharges || [],
                     isFullCoverImage: Boolean(product.isFullCoverImage)
                 });
 
-                const existingUrls = Array.isArray(product.images) && product.images.length > 0
+                const allUrls = Array.isArray(product.images) && product.images.length > 0
                     ? product.images.filter(Boolean)
                     : (typeof product.image === 'string' && product.image ? [product.image] : (Array.isArray(product.image) ? product.image.filter(Boolean) : []));
+
+                // Filter out system guarantee banners so admin has all 5 slots for actual product photos
+                const existingUrls = allUrls.filter(url => typeof url === 'string' && !url.includes('quality_guarantee'));
 
                 const existing = existingUrls.map((url, idx) => ({
                     id: `existing_${idx}_${url}`,
@@ -121,6 +142,40 @@ const ProductFormDark = () => {
         setFormData(prev => ({
             ...prev,
             [field]: value
+        }));
+    };
+
+    const handleCategoryToggle = (categoryName) => {
+        const trimmed = categoryName.trim();
+        let currentCats = Array.isArray(formData.categories) ? [...formData.categories] : [];
+        let updated;
+        if (currentCats.includes(trimmed)) {
+            updated = currentCats.filter(c => c !== trimmed);
+        } else {
+            updated = [...currentCats, trimmed];
+        }
+        const primary = updated.length > 0
+            ? (updated.includes(formData.category) ? formData.category : updated[0])
+            : '';
+        setFormData(prev => ({
+            ...prev,
+            categories: updated,
+            category: primary
+        }));
+    };
+
+    const handleSetPrimaryCategory = (categoryName) => {
+        const trimmed = categoryName.trim();
+        let currentCats = Array.isArray(formData.categories) ? [...formData.categories] : [];
+        if (!currentCats.includes(trimmed)) {
+            currentCats = [trimmed, ...currentCats];
+        } else {
+            currentCats = [trimmed, ...currentCats.filter(c => c !== trimmed)];
+        }
+        setFormData(prev => ({
+            ...prev,
+            categories: currentCats,
+            category: trimmed
         }));
     };
 
@@ -223,10 +278,23 @@ const ProductFormDark = () => {
                 return;
             }
 
+            const primaryCat = formData.category || (formData.categories && formData.categories[0]) || '';
+            if (!primaryCat) {
+                toast.error('Please select at least one category');
+                setLoading(false);
+                return;
+            }
+
+            const categoriesList = formData.categories && formData.categories.length > 0
+                ? formData.categories
+                : [primaryCat];
+
             const formDataToSend = new FormData();
             formDataToSend.append('name', formData.name);
             formDataToSend.append('description', JSON.stringify(formData.description.filter(d => d.trim())));
-            formDataToSend.append('category', formData.category);
+            formDataToSend.append('category', primaryCat);
+            formDataToSend.append('categories', JSON.stringify(categoriesList));
+            formDataToSend.append('isPinned', Boolean(formData.isPinned));
             formDataToSend.append('weights', JSON.stringify(formData.weights));
             formDataToSend.append('stock', formData.stock);
             formDataToSend.append('lowStockThreshold', formData.lowStockThreshold);
@@ -236,7 +304,12 @@ const ProductFormDark = () => {
             formDataToSend.append('requiresSlotSelection', formData.requiresSlotSelection);
             formDataToSend.append('isCustomizable', formData.isCustomizable);
             formDataToSend.append('isSpecialRequest', formData.isSpecialRequest);
+            formDataToSend.append('isWholeFishOnly', Boolean(formData.isWholeFishOnly));
             formDataToSend.append('specialRequestInfo', formData.specialRequestInfo || '');
+            formDataToSend.append('approxPriceMin', formData.approxPriceMin !== '' ? Number(formData.approxPriceMin) : 0);
+            formDataToSend.append('approxPriceMax', formData.approxPriceMax !== '' ? Number(formData.approxPriceMax) : 0);
+            formDataToSend.append('approxPriceUnit', formData.approxPriceUnit || 'kg');
+            formDataToSend.append('specialRequestBlackoutDays', JSON.stringify(formData.specialRequestBlackoutDays || []));
             formDataToSend.append('isFullCoverImage', Boolean(formData.isFullCoverImage));
 
             // AUTOMATICALLY derive customization rules from variants if enabled
@@ -356,19 +429,64 @@ const ProductFormDark = () => {
                                 required
                             />
 
-                            <div>
-                                <label className={`block text-sm font-medium ${tw.textSecondary} mb-1.5`}>Category</label>
-                                <select
-                                    required
-                                    value={formData.category}
-                                    onChange={(e) => handleInputChange('category', e.target.value)}
-                                    className={`w-full px-4 py-2.5 ${tw.bgInput} border ${tw.borderPrimary} rounded-lg focus:outline-none focus:ring-2 focus:ring-[#7aa2f7] ${tw.textPrimary}`}
-                                >
-                                    <option value="">Select Category</option>
-                                    {categories.map(cat => (
-                                        <option key={cat._id} value={cat.name}>{cat.name}</option>
-                                    ))}
-                                </select>
+                            <div className="md:col-span-2 space-y-3">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                                    <label className={`block text-sm font-medium ${tw.textSecondary}`}>
+                                        Categories <span className="text-xs text-[#7aa2f7] font-normal">(Select multiple if product belongs to multiple sections, e.g. Vegetables & Mushroom)</span>
+                                    </label>
+                                    {formData.category && (
+                                        <span className="text-xs text-amber-400 font-medium">
+                                            Primary Category: <span className="font-bold underline">{formData.category}</span>
+                                        </span>
+                                    )}
+                                </div>
+
+                                {/* Category Selection Chips */}
+                                <div className="flex flex-wrap gap-2 p-3 rounded-lg bg-[#16161e] border border-white/10">
+                                    {categories.map(cat => {
+                                        const isSelected = (formData.categories || []).includes(cat.name);
+                                        const isPrimary = formData.category === cat.name;
+
+                                        return (
+                                            <button
+                                                type="button"
+                                                key={cat._id}
+                                                onClick={() => handleCategoryToggle(cat.name)}
+                                                className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+                                                    isPrimary
+                                                        ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-black shadow-md shadow-amber-500/20 ring-2 ring-amber-400'
+                                                        : isSelected
+                                                            ? 'bg-[#7aa2f7] text-[#1a1b26] ring-1 ring-[#7aa2f7]'
+                                                            : `${tw.bgInput} ${tw.textSecondary} hover:text-white border border-white/10 hover:border-white/20`
+                                                }`}
+                                            >
+                                                <span>{cat.emoji || '📁'}</span>
+                                                <span>{cat.name}</span>
+                                                {isPrimary && (
+                                                    <span className="text-[10px] uppercase font-black tracking-wider bg-black/20 px-1 py-0.5 rounded">
+                                                        Primary
+                                                    </span>
+                                                )}
+                                                {isSelected && !isPrimary && (
+                                                    <span
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            handleSetPrimaryCategory(cat.name);
+                                                        }}
+                                                        title="Click to set as primary category"
+                                                        className="text-[10px] ml-1 bg-black/20 hover:bg-black/40 px-1 py-0.5 rounded text-white"
+                                                    >
+                                                        ★ Make Primary
+                                                    </span>
+                                                )}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+
+                                {(!formData.categories || formData.categories.length === 0) && (
+                                    <p className="text-xs text-[#f7768e]">Please select at least one category above.</p>
+                                )}
                             </div>
                         </div>
 
@@ -533,7 +651,21 @@ const ProductFormDark = () => {
                                 onChange={(e) => handleInputChange('maxOrderQuantity', parseInt(e.target.value) || 0)}
                             />
                         </div>
-                        <div className="flex gap-6">
+                        <div className="flex flex-wrap gap-4 sm:gap-6 items-center">
+                            <label className="flex items-center gap-2 cursor-pointer p-2.5 rounded-lg bg-[#16161e] border border-amber-500/30 hover:border-amber-500/60 transition-all">
+                                <input
+                                    type="checkbox"
+                                    checked={Boolean(formData.isPinned)}
+                                    onChange={(e) => handleInputChange('isPinned', e.target.checked)}
+                                    className="w-4 h-4 rounded border-gray-600 bg-[#1a1b26] text-amber-500 focus:ring-amber-500 cursor-pointer"
+                                />
+                                <div className="flex flex-col">
+                                    <span className={`text-sm font-semibold text-amber-300 flex items-center gap-1.5`}>
+                                        <span>📌</span> Pin to Top of Category
+                                    </span>
+                                    <span className="text-[10px] text-[#7982a9]">Always displayed first in category pages</span>
+                                </div>
+                            </label>
                             <label className="flex items-center gap-2 cursor-pointer">
                                 <input
                                     type="checkbox"
@@ -561,24 +693,67 @@ const ProductFormDark = () => {
                                 />
                                 <span className={`text-sm ${tw.textPrimary}`}>Special Request (WhatsApp)</span>
                             </label>
+                            <label className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={formData.isWholeFishOnly}
+                                    onChange={(e) => handleInputChange('isWholeFishOnly', e.target.checked)}
+                                    className="rounded border-gray-600 bg-[#1a1b26] text-amber-500 focus:ring-amber-500"
+                                />
+                                <span className={`text-sm ${tw.textPrimary}`}>🐟 Sold as Whole Fish Only</span>
+                            </label>
                         </div>
 
+                        {formData.isWholeFishOnly && (
+                            <div className="mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-start gap-2">
+                                <span className="text-base leading-none">🐟</span>
+                                <div>
+                                    <strong className="block font-bold">Whole Fish Unit Enforcement:</strong>
+                                    Customers must purchase the whole fish based on gross catch weight (defined in Variants above). After weighing, free cleaning & custom cuts (Bengali cut, Curry cut, etc.) will be chosen by the customer.
+                                </div>
+                            </div>
+                        )}
+
                         {formData.isSpecialRequest && (
-                            <div className="mt-4 p-4 rounded-xl bg-[#16161e] border border-emerald-500/30 space-y-2">
+                            <div className="mt-4 p-4 rounded-xl bg-[#16161e] border border-emerald-500/30 space-y-4">
                                 <div className="flex items-center gap-2 text-emerald-400 font-semibold text-sm">
                                     <Sparkles className="w-4 h-4" />
-                                    Special Request Details / Instructions for Customers
+                                    Special Request / Morning Catch Pre-Order Settings
                                 </div>
-                                <p className={`text-xs ${tw.textSecondary}`}>
-                                    Write the product info, pre-order timelines, cut/cleaning guidelines, or pricing rules that customers will see in the Details popup before placing a special request.
-                                </p>
-                                <textarea
-                                    rows={4}
-                                    value={formData.specialRequestInfo || ''}
-                                    onChange={(e) => handleInputChange('specialRequestInfo', e.target.value)}
-                                    placeholder="e.g. Sourced fresh daily. Minimum order 1.5 kg. Specify Bengali cut, Curry cut, or Boneless on WhatsApp. Order 12 hours ahead for morning delivery."
-                                    className={`w-full ${tw.bgInput} ${tw.textPrimary} border ${tw.borderPrimary} rounded-xl p-3 text-sm focus:outline-none focus:border-emerald-500`}
-                                />
+
+                                {/* Slot Schedule Notice synced with Product Availability */}
+                                <div className="p-3 rounded-xl bg-[#1a1b26] border border-[#7aa2f7]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 text-xs text-[#7aa2f7]">
+                                        <Calendar className="w-4 h-4 shrink-0 text-[#7aa2f7]" />
+                                        <span>Order days (e.g. blocking Mondays) & delivery slots are directly synced from <strong>Product Availability</strong>.</span>
+                                    </div>
+                                    <a 
+                                        href="/portal-dashboard/product-slots" 
+                                        target="_blank" 
+                                        rel="noreferrer"
+                                        className="text-[11px] font-bold text-[#7aa2f7] hover:underline shrink-0"
+                                    >
+                                        Manage Days & Slots →
+                                    </a>
+                                </div>
+
+                                {/* Customer Instructions / Details */}
+                                <div className="space-y-1.5 pt-2 border-t border-gray-700/50">
+                                    <div className="flex items-center gap-2 text-emerald-300 font-semibold text-xs">
+                                        <Info className="w-3.5 h-3.5 text-emerald-400" />
+                                        Guidelines / Sourcing Details for Customers
+                                    </div>
+                                    <p className={`text-[11px] ${tw.textSecondary}`}>
+                                        Write any specific catch guidelines, freshness notes, or timing rules customers will see:
+                                    </p>
+                                    <textarea
+                                        rows={3}
+                                        value={formData.specialRequestInfo || ''}
+                                        onChange={(e) => handleInputChange('specialRequestInfo', e.target.value)}
+                                        placeholder="e.g. Sourced fresh daily from Chilika lake. Pre-order before 10 PM for next morning delivery. Bengali cut, curry cut or whole cleaned available. Final billing by exact weighed catch."
+                                        className={`w-full ${tw.bgInput} ${tw.textPrimary} border ${tw.borderPrimary} rounded-xl p-3 text-xs focus:outline-none focus:border-emerald-500 leading-relaxed`}
+                                    />
+                                </div>
                             </div>
                         )}
                     </div>

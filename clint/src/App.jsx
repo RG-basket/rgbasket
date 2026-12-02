@@ -54,6 +54,7 @@ const AdminBanners = lazy(() => import("./components/Admin/AdminBanners.jsx"));
 const AdminOffers = lazy(() => import("./components/Admin/AdminOffersDark.jsx"));
 const AdminServiceAreas = lazy(() => import("./components/Admin/AdminServiceAreasDark.jsx"));
 const AdminRewards = lazy(() => import("./components/Admin/AdminRewardsDark.jsx"));
+const AdminLayoutManager = lazy(() => import("./components/Admin/AdminLayoutManagerDark.jsx"));
 
 
 const InfluencerDashboard = lazy(() => import("./pages/InfluencerDashboard.jsx"));
@@ -338,7 +339,7 @@ const App = () => {
       <Toaster />
 
       {/* Main content - Remove padding for admin routes */}
-      <main className={`flex-grow ${(isAdminPath || isRiderPath) ? 'p-0' : 'px-4 md:px-4 lg:px-16 pb-24 md:pb-0'}`}>
+      <main className={`flex-grow ${(isAdminPath || isRiderPath) ? 'p-0' : `px-4 md:px-4 lg:px-16 ${location.pathname === '/' ? 'pb-0' : 'pb-24'} md:pb-0`}`}>
         <Suspense fallback={<PageLoader />}>
           <Routes>
             {/* Public Routes */}
@@ -472,6 +473,11 @@ const App = () => {
                     <AdminBanners />
                   </ProtectedRoute>
                 } />
+                <Route path="/portal-dashboard/layout" element={
+                  <ProtectedRoute>
+                    <AdminLayoutManager />
+                  </ProtectedRoute>
+                } />
                 <Route path="/portal-dashboard/offers" element={
                   <ProtectedRoute>
                     <AdminOffers />
@@ -508,8 +514,8 @@ const App = () => {
 
           </Routes>
         </Suspense>
-        {/* Spacer to prevent content from being hidden behind MobileNav */}
-        <div className="h-15 md:hidden" />
+        {/* Spacer to prevent content from being hidden behind MobileNav on pages without footer */}
+        {location.pathname !== "/" && <div className="h-15 md:hidden" />}
       </main>
 
       {location.pathname === "/" && !isRiderPath && <Footer />}

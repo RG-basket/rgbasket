@@ -8,6 +8,7 @@
     "stop": "pm2 stop all",
     "dev": "nodemon server.js",
     "render-start": "node server.js",
+    "update-swipe-images": "node scripts/appendLastSwipeImages.js",
     "build": "echo 'No build step needed'"
   },
   "dependencies": {

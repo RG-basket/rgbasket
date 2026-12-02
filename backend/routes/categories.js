@@ -27,8 +27,12 @@ router.get('/', async (req, res) => {
 
     // Get product count for each category
     const categoriesWithCounts = await Promise.all(categories.map(async (category) => {
+      const catRegex = new RegExp(`^${category.name}$`, 'i');
       const count = await Product.countDocuments({
-        category: { $regex: new RegExp(`^${category.name}$`, 'i') },
+        $or: [
+          { category: catRegex },
+          { categories: catRegex }
+        ],
         active: true
       });
 
@@ -129,11 +133,19 @@ router.put('/:id', authenticateAdmin, async (req, res) => {
         { category: oldCategory.name },
         { category: name.trim() }
       );
+      await Product.updateMany(
+        { categories: oldCategory.name },
+        { $set: { "categories.$": name.trim() } }
+      );
       console.log(`Updated products from "${oldCategory.name}" to "${name.trim()}"`);
     }
 
+    const newCatRegex = new RegExp(`^${name.trim()}$`, 'i');
     const productCount = await Product.countDocuments({
-      category: { $regex: new RegExp(`^${name.trim()}$`, 'i') }
+      $or: [
+        { category: newCatRegex },
+        { categories: newCatRegex }
+      ]
     });
 
     const categoryResponse = category.toObject();
@@ -165,8 +177,12 @@ router.delete('/:id', authenticateAdmin, async (req, res) => {
       });
     }
 
+    const catDelRegex = new RegExp(`^${category.name}$`, 'i');
     const productCount = await Product.countDocuments({
-      category: { $regex: new RegExp(`^${category.name}$`, 'i') }
+      $or: [
+        { category: catDelRegex },
+        { categories: catDelRegex }
+      ]
     });
 
     if (productCount > 0) {

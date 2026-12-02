@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
     Plus, Search, Filter, MoreVertical, Edit, Trash2,
-    Package, CheckCircle, XCircle, Grid, List, ChevronDown, Calendar
+    Package, CheckCircle, XCircle, Grid, List, ChevronDown, Calendar, Pin
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
@@ -119,9 +119,71 @@ const AdminProductsDark = () => {
         }
     };
 
+    const handleTogglePin = async (id, currentPinned) => {
+        try {
+            const token = localStorage.getItem('adminToken');
+            // Try PATCH /api/admin/products/:id/pin
+            let res = await fetch(`${import.meta.env.VITE_API_URL}/api/admin/products/${id}/pin`, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Authorization: `Bearer ${token}`
+                },
+                body: JSON.stringify({ isPinned: !currentPinned })
+            });
+
+            // Fallback 1: PATCH /api/products/:id/pin
+            if (res.status === 404) {
+                res = await fetch(`${import.meta.env.VITE_API_URL}/api/products/${id}/pin`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ isPinned: !currentPinned })
+                });
+            }
+
+            // Fallback 2: PUT /api/admin/products/:id
+            if (res.status === 404) {
+                res = await fetch(`${import.meta.env.VITE_API_URL}/api/admin/products/${id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ isPinned: !currentPinned })
+                });
+            }
+
+            let data;
+            try {
+                data = await res.json();
+            } catch (e) {
+                data = {};
+            }
+
+            if (res.ok && (data.success || data.product)) {
+                toast.success(data.message || (currentPinned ? 'Product unpinned' : 'Product pinned to top!'));
+                setProducts(prev => prev.map(p => p._id === id ? { ...p, isPinned: !currentPinned } : p));
+            } else {
+                if (res.status === 404) {
+                    toast.error('Backend endpoint not found (404). If testing locally, make sure your local backend server is running and VITE_API_URL in clint/.env is set to http://localhost:5000');
+                } else {
+                    toast.error(data.message || 'Failed to update pin status');
+                }
+            }
+        } catch (error) {
+            console.error('Error toggling pin:', error);
+            toast.error('Failed to toggle pin');
+        }
+    };
+
     const filteredProducts = products.filter(product => {
         const matchesSearch = product.name?.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesCategory = selectedCategory === 'all' || product.category === selectedCategory;
+        const matchesCategory = selectedCategory === 'all' ||
+            product.category === selectedCategory ||
+            (Array.isArray(product.categories) && product.categories.includes(selectedCategory));
         const productInStock = product.weights?.[0]?.inStock ?? product.inStock ?? true;
         const matchesStock = stockFilter === 'all' ||
             (stockFilter === 'inStock' && productInStock) ||
@@ -166,6 +228,11 @@ const AdminProductsDark = () => {
                     <div>
                         <div className="flex items-center gap-2">
                             <p className={`font-medium ${tw.textPrimary}`}>{product.name}</p>
+                            {product.isPinned && (
+                                <span className="px-1.5 py-0.5 bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded text-[10px] font-bold flex items-center gap-0.5">
+                                    📌 Pinned
+                                </span>
+                            )}
                             {product.hasDayWisePricing && (
                                 <span className="px-1.5 py-0.5 bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded text-[10px] font-bold">
                                     📅 Day Rates
@@ -181,7 +248,28 @@ const AdminProductsDark = () => {
             key: 'category',
             label: 'Category',
             sortable: true,
-            render: (cat) => <span className={`px-2 py-1 rounded-md ${tw.bgInput} text-xs ${tw.textSecondary}`}>{cat}</span>
+            render: (_, product) => {
+                const cats = Array.isArray(product.categories) && product.categories.length > 0
+                    ? product.categories
+                    : (product.category ? [product.category] : []);
+                return (
+                    <div className="flex flex-wrap gap-1 max-w-[220px]">
+                        {cats.map((c, i) => (
+                            <span
+                                key={i}
+                                className={`px-2 py-0.5 rounded-md text-[11px] font-medium ${
+                                    c === product.category
+                                        ? 'bg-[#7aa2f7]/20 text-[#7aa2f7] border border-[#7aa2f7]/40'
+                                        : `${tw.bgInput} ${tw.textSecondary} border ${tw.borderSecondary}`
+                                }`}
+                                title={c === product.category ? 'Primary Category' : 'Additional Category'}
+                            >
+                                {c}
+                            </span>
+                        ))}
+                    </div>
+                );
+            }
         },
         {
             key: 'price',
@@ -237,6 +325,17 @@ const AdminProductsDark = () => {
             label: 'Actions',
             render: (_, product) => (
                 <div className="flex items-center gap-2">
+                    <button
+                        onClick={() => handleTogglePin(product._id, product.isPinned)}
+                        title={product.isPinned ? "Unpin product from top of category" : "Pin product to top of category"}
+                        className={`p-1.5 rounded-lg transition-colors ${
+                            product.isPinned
+                                ? 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30'
+                                : 'hover:bg-amber-500/10 text-gray-400 hover:text-amber-400'
+                        }`}
+                    >
+                        <Pin className={`w-4 h-4 ${product.isPinned ? 'fill-current' : ''}`} />
+                    </button>
                     <button
                         onClick={() => navigate(`/portal-dashboard/products/edit/${product._id}`)}
                         className={`p-1.5 rounded-lg hover:bg-[#7aa2f7]/10 text-[#7aa2f7] transition-colors`}
@@ -393,6 +492,13 @@ const AdminProductsDark = () => {
                                                 <Package className={`w-12 h-12 ${tw.textSecondary}`} />
                                             </div>
                                         )}
+                                        {product.isPinned && (
+                                            <div className="absolute top-2 left-2 z-10">
+                                                <span className="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-400 text-black shadow-md flex items-center gap-1">
+                                                    <Pin className="w-3 h-3 fill-current" /> Pinned
+                                                </span>
+                                            </div>
+                                        )}
                                         <div className="absolute top-2 right-2">
                                             <span className={`px-2 py-1 text-xs font-medium rounded-full backdrop-blur-md ${inStock ? 'bg-[#9ece6a]/80 text-[#1a1b26]' : 'bg-[#f7768e]/80 text-white'
                                                 }`}>
@@ -401,6 +507,13 @@ const AdminProductsDark = () => {
                                         </div>
                                         {/* Overlay Actions */}
                                         <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
+                                            <button
+                                                onClick={() => handleTogglePin(product._id, product.isPinned)}
+                                                title={product.isPinned ? "Unpin product" : "Pin to top of category"}
+                                                className={`p-2 rounded-full transition-transform hover:scale-110 ${product.isPinned ? 'bg-amber-400 text-black' : 'bg-white rounded-full text-[#1a1b26]'}`}
+                                            >
+                                                <Pin className={`w-5 h-5 ${product.isPinned ? 'fill-current' : ''}`} />
+                                            </button>
                                             <button
                                                 onClick={() => navigate(`/portal-dashboard/products/edit/${product._id}`)}
                                                 className="p-2 bg-white rounded-full text-[#1a1b26] hover:scale-110 transition-transform"
@@ -419,8 +532,12 @@ const AdminProductsDark = () => {
                                         <div className="flex justify-between items-start mb-2">
                                             <div>
                                                 <h3 className={`font-medium ${tw.textPrimary} line-clamp-1`}>{product.name}</h3>
-                                                <div className="flex items-center gap-2 mt-0.5">
-                                                    <p className={`text-xs ${tw.textSecondary}`}>{product.category}</p>
+                                                <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                                                    {(Array.isArray(product.categories) && product.categories.length > 0 ? product.categories : (product.category ? [product.category] : [])).map((c, i) => (
+                                                        <span key={i} className={`text-[10px] px-1.5 py-0.5 rounded ${c === product.category ? 'bg-[#7aa2f7]/20 text-[#7aa2f7]' : `${tw.bgInput} ${tw.textSecondary}`}`}>
+                                                            {c}
+                                                        </span>
+                                                    ))}
                                                     {product.hasDayWisePricing && (
                                                         <span className="px-1.5 py-0.5 bg-blue-500/20 text-blue-400 border border-blue-500/30 rounded text-[9px] font-bold">
                                                             📅 Day Rates

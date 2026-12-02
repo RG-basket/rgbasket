@@ -587,13 +587,15 @@ router.get('/products', authenticateAdmin, async (req, res) => {
   try {
     const Product = require('../models/Product');
     const { page = 1, limit = 50000, search = '', category = '', inStock = '', active = '' } = req.query;
-    let query = {};
-    if (search) query.$or = [{ name: { $regex: search, $options: 'i' } }, { sku: { $regex: search, $options: 'i' } }];
-    if (category) query.category = category;
-    if (inStock !== '') query.inStock = inStock === 'true';
-    if (active !== '') query.active = active === 'true';
+    const andConditions = [];
+    if (search) andConditions.push({ $or: [{ name: { $regex: search, $options: 'i' } }, { sku: { $regex: search, $options: 'i' } }] });
+    if (category) andConditions.push({ $or: [{ category }, { categories: category }] });
+    if (inStock !== '') andConditions.push({ inStock: inStock === 'true' });
+    if (active !== '') andConditions.push({ active: active === 'true' });
 
-    const products = await Product.find(query).sort({ createdAt: -1 }).limit(limit * 1).skip((page - 1) * limit);
+    const query = andConditions.length > 0 ? { $and: andConditions } : {};
+
+    const products = await Product.find(query).sort({ isPinned: -1, createdAt: -1 }).limit(limit * 1).skip((page - 1) * limit);
     const total = await Product.countDocuments(query);
     res.json({ success: true, products, pagination: { page: parseInt(page), limit: parseInt(limit), total, pages: Math.ceil(total / limit) } });
   } catch (error) {
@@ -616,6 +618,27 @@ router.put('/products/:id', authenticateAdmin, async (req, res) => {
   try {
     const Product = require('../models/Product');
     const updateData = { ...req.body };
+
+    // Sync categories and category
+    if (updateData.categories !== undefined) {
+      if (typeof updateData.categories === 'string') {
+        try { updateData.categories = JSON.parse(updateData.categories); } catch (e) {
+          updateData.categories = updateData.categories.split(',').map(s => s.trim()).filter(Boolean);
+        }
+      }
+      if (Array.isArray(updateData.categories)) {
+        updateData.categories = updateData.categories.map(c => String(c).trim()).filter(Boolean);
+        if (updateData.categories.length > 0 && (!updateData.category || !updateData.categories.includes(updateData.category))) {
+          updateData.category = updateData.categories[0];
+        }
+      }
+    } else if (updateData.category) {
+      updateData.categories = [String(updateData.category).trim()];
+    }
+
+    if (updateData.isPinned !== undefined) {
+      updateData.isPinned = updateData.isPinned === true || updateData.isPinned === 'true';
+    }
 
     // Auto-compute hasDayWisePricing and ensure variant stocks stay synced with product stock
     if (updateData.weights && Array.isArray(updateData.weights)) {
@@ -649,6 +672,24 @@ router.put('/products/:id', authenticateAdmin, async (req, res) => {
     res.status(400).json({ success: false, message: 'Error updating product' });
   }
 });
+
+// Quick toggle pin status (supports both PATCH and PUT)
+const toggleProductPin = async (req, res) => {
+  try {
+    const Product = require('../models/Product');
+    const product = await Product.findById(req.params.id);
+    if (!product) {
+      return res.status(404).json({ success: false, message: 'Product not found' });
+    }
+    product.isPinned = req.body.isPinned !== undefined ? Boolean(req.body.isPinned) : !product.isPinned;
+    await product.save();
+    res.json({ success: true, message: `Product ${product.isPinned ? 'pinned' : 'unpinned'} successfully`, product });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Error updating pin status' });
+  }
+};
+router.patch('/products/:id/pin', authenticateAdmin, toggleProductPin);
+router.put('/products/:id/pin', authenticateAdmin, toggleProductPin);
 
 router.delete('/products/:id', authenticateAdmin, async (req, res) => {
   try {
@@ -692,7 +733,7 @@ router.patch('/products/bulk-update', authenticateAdmin, async (req, res) => {
       return res.status(400).json({ success: false, message: 'Product IDs array is required' });
     }
 
-    const allowedFields = ['active', 'featured', 'stock', 'lowStockThreshold', 'weights', 'category', 'inStock', 'maxOrderQuantity', 'hasDayWisePricing'];
+    const allowedFields = ['active', 'featured', 'stock', 'lowStockThreshold', 'weights', 'category', 'categories', 'isPinned', 'inStock', 'maxOrderQuantity', 'hasDayWisePricing'];
     const invalidFields = Object.keys(updateData).filter(field => !allowedFields.includes(field));
 
     if (invalidFields.length > 0) {
@@ -773,7 +814,9 @@ router.get('/products/stats', authenticateAdmin, async (req, res) => {
 router.get('/categories', authenticateAdmin, async (req, res) => {
   try {
     const Product = require('../models/Product');
-    const categories = await Product.distinct('category');
+    const cats1 = await Product.distinct('category');
+    const cats2 = await Product.distinct('categories');
+    const categories = Array.from(new Set([...cats1, ...cats2].filter(Boolean))).sort();
     res.json({ success: true, categories });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Error fetching categories' });
@@ -857,7 +900,13 @@ router.post('/notifications/upload-image', authenticateAdmin, (req, res, next) =
     if (!req.file) {
       return res.status(400).json({ success: false, message: 'No image file uploaded' });
     }
-    const uploadedUrl = req.file.path ? (req.file.path.startsWith('http://') ? req.file.path.replace('http://', 'https://') : req.file.path) : '';
+    let uploadedUrl = req.file.secure_url || req.file.path || '';
+    if (uploadedUrl.startsWith('http://')) {
+      uploadedUrl = uploadedUrl.replace('http://', 'https://');
+    }
+    if (uploadedUrl.includes('res.cloudinary.com')) {
+      uploadedUrl = uploadedUrl.replace(/\.webp($|\?)/i, '.jpg$1');
+    }
     res.json({
       success: true,
       imageUrl: uploadedUrl

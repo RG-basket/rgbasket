@@ -23,7 +23,7 @@ messaging.onBackgroundMessage((payload) => {
   console.log('[firebase-messaging-sw.js] Received background message ', payload);
   
   const notificationTitle = payload.notification?.title || (payload.data && payload.data.title) || 'RG Basket';
-  const imageUrl = payload.notification?.image || (payload.data && (payload.data.image || payload.data.imageUrl)) || null;
+  const imageUrl = payload.notification?.image || payload.notification?.imageUrl || (payload.data && (payload.data.image || payload.data.imageUrl)) || null;
   const path = (payload.data && payload.data.path) || '/';
   
   const notificationOptions = {

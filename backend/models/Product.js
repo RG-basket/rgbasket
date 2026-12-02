@@ -26,6 +26,12 @@ const ProductSchema = new mongoose.Schema({
     trim: true  // ✅ No enum here!
   },
 
+  // Multiple Categories support (e.g., Mushroom in both Vegetables and Mushroom)
+  categories: [{
+    type: String,
+    trim: true
+  }],
+
   // Images
   images: [{
     type: String,
@@ -145,6 +151,12 @@ const ProductSchema = new mongoose.Schema({
     default: false
   },
 
+  // Pin product to top of category
+  isPinned: {
+    type: Boolean,
+    default: false
+  },
+
   // Image Display Style (Blinkit Edge-to-Edge Cover vs Standard Contained)
   isFullCoverImage: {
     type: Boolean,
@@ -167,11 +179,38 @@ const ProductSchema = new mongoose.Schema({
     default: false
   },
 
+  // Sells exclusively as a whole piece / catch weight (e.g. Whole Hilsa/Rohu), not partial cut pieces
+  isWholeFishOnly: {
+    type: Boolean,
+    default: false
+  },
+
   specialRequestInfo: {
     type: String,
     default: '',
     trim: true
   },
+
+  approxPriceMin: {
+    type: Number,
+    default: 0
+  },
+
+  approxPriceMax: {
+    type: Number,
+    default: 0
+  },
+
+  approxPriceUnit: {
+    type: String,
+    default: 'kg',
+    trim: true
+  },
+
+  specialRequestBlackoutDays: [{
+    type: String,
+    trim: true
+  }],
 
   slotRestrictions: [{
     date: {
@@ -251,6 +290,19 @@ ProductSchema.pre('save', function (next) {
   next();
 });
 
+// Keep category and categories in sync
+ProductSchema.pre('save', function (next) {
+  if (Array.isArray(this.categories) && this.categories.length > 0) {
+    this.categories = this.categories.map(c => String(c).trim()).filter(Boolean);
+    if (!this.category || !this.categories.includes(this.category)) {
+      this.category = this.categories[0];
+    }
+  } else if (this.category) {
+    this.categories = [this.category.trim()];
+  }
+  next();
+});
+
 // Update inStock based on stock
 ProductSchema.pre('save', function (next) {
   this.inStock = this.stock > 0;
@@ -292,6 +344,8 @@ ProductSchema.pre('save', function (next) {
 // Index for better search performance
 ProductSchema.index({ name: 'text', description: 'text' });
 ProductSchema.index({ category: 1 });
+ProductSchema.index({ categories: 1 });
+ProductSchema.index({ isPinned: -1 });
 ProductSchema.index({ active: 1 });
 // ProductSchema.index({ inStock: 1 }); // Removed to avoid conflict
 // ProductSchema.index({ featured: 1 }); // Removed to avoid conflict
